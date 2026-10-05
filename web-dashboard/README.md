@@ -1,0 +1,40 @@
+# Web Dashboard — SIM Antrean Adminduk Disdukcapil Kota Tegal
+
+Aplikasi web dashboard operator berbasis **Vite + React 19** untuk verifikasi dokumen, pemrosesan antrean permohonan adminduk per kecamatan, dan pemantauan statistik pelayanan Disdukcapil Kota Tegal.
+
+## Menjalankan Dashboard
+
+Dashboard dijalankan otomatis bersama seluruh sistem melalui satu perintah dari root folder:
+```bash
+npm start
+```
+Atau secara mandiri dari folder `web-dashboard`:
+```bash
+npm run dev      # Mode dev di http://localhost:3000
+npm run build    # Build static assets ke web-dashboard/dist
+```
+
+## Akun Petugas & Password
+
+Formulir login dashboard tidak menyertakan tombol isi-otomatis demo demi keamanan dan formalitas tampilan dinas. Kredensial akun bawaan:
+
+| Role | Username | Password | Wilayah Kerja | Kantor Operasional |
+|---|---|---|---|---|
+| superadmin | `superadmin` | `dukcapil123` | Seluruh Kecamatan | Kantor Pusat Disdukcapil Kota Tegal |
+| petugas | `petugas_mpp` | `dukcapil123` | MPP (Mal Pelayanan Publik) | Gedung MPP Alaya Sewagati (Kemandungan) |
+| petugas | `petugas_tt` | `dukcapil123` | Kec. Tegal Timur | TPDK Kec. Tegal Timur |
+| petugas | `petugas_ts` | `dukcapil123` | Kec. Tegal Selatan | TPDK Kec. Tegal Selatan |
+| petugas | `petugas_mg` | `dukcapil123` | Kec. Margadana | TPDK Kec. Margadana |
+
+> Password bawaan: `dukcapil123`. Setiap petugas **hanya dapat mengganti kata sandi** di menu **Pengaturan Akun** (wajib verifikasi kata sandi lama); **username tidak dapat diubah sendiri** — identitas akun.
+
+## Fitur Utama
+
+- **Ringkasan Operasional**: 7 KPI card (termasuk **Rating Layanan** rata-rata + jumlah penilaian), grafik tren 7 hari, top kategori, beban per kecamatan (superadmin), tiket terbaru.
+- **Antrean & Verifikasi**: Auto-refresh 10 detik, filter status (termasuk **Sudah Diambil**), **kolom Rating warga**, pencarian nomor/NIK/nama, filter kecamatan (superadmin).
+- **Detail Tiket & Verifikasi Berkas**: Viewer dokumen (zoom/rotate/preview PDF), verifikasi sah, tolak berkas dengan alasan tertulis (otomatis terkirim ke WhatsApp warga), proses, tandai selesai, dan **tandai dokumen sudah diambil warga (DIAMBIL, opsional)**.
+- **Arsip & Riwayat**: Riwayat status lengkap, **kolom Rating Kepuasan** survei warga, serta ekspor laporan ke CSV & cetak laporan PDF (khusus Superadmin).
+- **Notifikasi WA Akurat**: nomor warga yang tampil dan tujuan notifikasi otomatis memakai nomor HP asli — identitas LID (privasi WhatsApp) di-resolve dari metadata pesan dan baris lama diperbaiki otomatis, sehingga notifikasi "Selesai" tidak salah kirim.
+- **Titik Layanan (Khusus Superadmin)**: Manajemen dinamis lokasi layanan luar kantor / jemput bola (sekolah, kelurahan, car-free day) yang otomatis sinkron dengan WhatsApp bot perintah `INFO`.
+- **Pengaturan Akun**: Ubah kata sandi sendiri (username terkunci/tidak dapat diubah) dengan verifikasi kata sandi aktif; **khusus Superadmin**: konfigurasi Laporan Otomatis.
+- **Laporan Otomatis (Khusus Superadmin)**: Atur on/off, frekuensi (Harian/Mingguan/Bulanan/Tahunan), jam WIB, dan nomor WA penerima laporan — berlaku tanpa restart bot.

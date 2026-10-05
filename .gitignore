@@ -1,0 +1,52 @@
+# Environments
+.env
+**/.env
+!.env.example
+!**/.env.example
+!deploy/env/*.example
+.env.local
+.env.*.local
+
+# Dependencies
+node_modules/
+npm-debug.*
+
+# Backend runtime data
+backend/uploads/
+backend/data/
+uploads/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# WhatsApp Bot runtime session & conversation cache
+wa-bot/auth/
+wa-bot/auth_info_baileys/
+wa-bot/data/
+# QR payload = device-link credential; save-qr.patch is stale
+wa-bot/latest-qr.txt
+wa-bot/save-qr.patch
+
+# Web Dashboard build outputs
+web-dashboard/dist/
+web-dashboard/.next/
+web-dashboard/out/
+web-dashboard/build/
+dist/
+
+# Video promo generated renders + scratch backups (Remotion)
+video/out/
+*.bak
+*.bak-*
+
+# Logs & temp
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+design-system/
+.superpowers/
+# Playwright MCP artifacts: dashboard screenshots + console/page snapshots (can contain PII)
+.playwright-mcp/

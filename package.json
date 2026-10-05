@@ -1,0 +1,35 @@
+{
+  "name": "dukcapil-tegal-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "WA Bot + Web Dashboard for Dukcapil Kota Tegal \u2014 antrean administrasi kependudukan per kecamatan",
+  "scripts": {
+    "dev:backend": "cd backend && node src/index.js",
+    "dev:bot": "cd wa-bot && node src/index.js",
+    "dev:web": "cd web-dashboard && npm run dev",
+    "dev:all": "concurrently -n backend,bot,web -c blue,green,cyan \"npm:dev:backend\" \"npm:dev:bot\" \"npm:dev:web\"",
+    "seed": "cd backend && node src/db/seed.js",
+    "seed:demo": "cd backend && node src/db/seed-demo.js",
+    "test": "node tests/module-smoke.mjs && node tests/lid-map.mjs && node tests/session-key.mjs && node tests/notif-claim.mjs && node tests/report-schedule.mjs && node tests/timezone.mjs && node tests/e2e-api.mjs && node tests/e2e-bot.mjs && node tests/bot-upload-step.mjs && node tests/e2e-flow.mjs && node tests/api-surface.mjs",
+    "test:smoke": "node tests/module-smoke.mjs",
+    "test:lid": "node tests/lid-map.mjs",
+    "test:session": "node tests/session-key.mjs",
+    "test:notif": "node tests/notif-claim.mjs",
+    "test:report": "node tests/report-schedule.mjs",
+    "test:api": "node tests/e2e-api.mjs",
+    "test:bot": "node tests/e2e-bot.mjs",
+    "init:web": "cd web-dashboard && npm install --production=false",
+    "build:web": "cd web-dashboard && npm run build",
+    "init:all": "npm install --production=false && cd backend && npm install --production=false && cd ../wa-bot && npm install --production=false && cd ../web-dashboard && npm install --production=false",
+    "prestart": "node start-banner.cjs",
+    "start": "concurrently -n backend,bot,web -c blue,green,cyan \"npm:dev:backend\" \"npm:dev:bot\" \"npm:dev:web\"",
+    "wa:reset": "node wa-reset.cjs && npm start",
+    "test:flow": "node tests/e2e-flow.mjs",
+    "test:surface": "node tests/api-surface.mjs",
+    "test:tz": "node tests/timezone.mjs",
+    "test:web": "cd web-dashboard && node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

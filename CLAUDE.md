@@ -1,0 +1,117 @@
+# CLAUDE.md
+
+Working notes for AI coding agents (and humans) in this repository.
+`AGENTS.md` is the primary reference — read it first; this file only adds the rules that are easy to get wrong.
+
+## What this project is
+
+SIM Antrean Adminduk — a WhatsApp bot plus an operator dashboard for the population-administration
+services of Disdukcapil Kota Tegal. Residents queue for a service through WhatsApp, district staff
+verify the uploaded documents and process the ticket, and the dashboard shows the queue per district.
+
+- Backend: Express + better-sqlite3, port 3001
+- Bot: Baileys (WhatsApp Web), one number for the whole city
+- Dashboard: Vite + React 19 SPA, port 3000 (dev) / served via backend port 3001 (production)
+- Runtime: Node.js 18+, npm
+- Timezone: Asia/Jakarta (WIB) everywhere
+
+## Commands
+
+```bash
+npm run init:all          # install root + backend + wa-bot + web-dashboard deps
+npm run seed              # reference data (districts, categories, services, staff)
+npm run seed:demo         # practice tickets in every status + sample PDFs
+npm run seed:demo -- --clean   # wipe tickets + uploaded files
+npm start                 # laptop dev/demo one-command: backend + bot + dashboard (banner prints accounts)
+npm run dev:backend       # backend only  (:3001)
+npm run dev:bot           # WhatsApp bot (QR scan)
+npm run dev:web           # dashboard    (:3000)
+npm test                  # module smoke + LID + session-key + notif-claim + report-schedule + API/dashboard flow + bot conversation logic
+npm run test:api          # API/dashboard flow only (130 checks)
+npm run test:session      # canonical session key, @lid vs phone (4 checks, no backend)
+npm run test:notif        # notification claim/requeue lifecycle (10 checks, no backend)
+npm run test:report       # scheduled report period/due logic (16 checks, no backend)
+cd web-dashboard && node --test tests/*.test.mjs   # dashboard unit tests (11 checks)
+npm run build:web         # build production static dashboard into dist/
+```
+
+## Staff Accounts & Passwords (All Petugas)
+
+Default passwords for all staff accounts: `dukcapil123`
+
+| Role | Username | Password | District Scope | Unit / Office |
+|---|---|---|---|---|
+| superadmin | `superadmin` | `dukcapil123` | All districts (Semua Wilayah) | Disdukcapil Kota Tegal (HQ) |
+| petugas | `petugas_mpp` | `dukcapil123` | MPP (Mal Pelayanan Publik) | Gedung MPP Alaya Sewagati (Kemandungan) |
+| petugas | `petugas_tt` | `dukcapil123` | Tegal Timur | TPDK Kec. Tegal Timur |
+| petugas | `petugas_ts` | `dukcapil123` | Tegal Selatan | TPDK Kec. Tegal Selatan |
+| petugas | `petugas_mg` | `dukcapil123` | Margadana | TPDK Kec. Margadana |
+
+`npm test` needs a running backend. Port and bot API key are read from `backend/.env` automatically
+(override with `E2E_BOT_KEY` / `E2E_BASE`). The suites are repeatable without restarting the backend:
+WA numbers are unique per run, tokens are cached in `/tmp/dukcapil-e2e-tokens.json`, and a 429 from
+the login rate limiter is treated as a correct response. Details: `docs/CARA_PAKAI.md` §6.
+
+## Rules that matter here
+
+1. **Timestamps use `datetime('now', '+7 hours')` (WIB explicit), NOT `'localtime'`.** On Windows,
+   SQLite's `localtime()` does NOT honor `TZ=Asia/Jakarta` (C-runtime bug — returns ~UTC+1), so the
+   project stores WIB via the explicit `+7 hours` modifier everywhere (schema defaults, services,
+   routes, seed). Never wrap an already-WIB value in another `+7 hours`/`localtime` — that shifts the
+   day. `process.env.TZ = 'Asia/Jakarta'` is still set for Node `Date` operations (daily report), not
+   for SQLite.
+2. **District scoping is enforced from the token, never from the query string.**
+   `getKecamatanFilter()` derives the district from `req.user`; a `petugas` account must never see,
+   open, verify, or download another district's ticket or document. Only `superadmin` sees everything.
+3. **The server is the source of truth for document completeness.** The bot must ask the API which
+   documents a ticket still needs (a bot restart must not block a resident who already uploaded).
+4. **Multi-account/queue numbering is per district per day** — the number is `[PREFIX]-[SEQUENCE]`
+   and repeats across days by design; lookups take the newest ticket.
+5. **Ticket status values** live in `backend/src/db/schema.sql` and are mirrored in the bot and
+   dashboard. Adding a status means updating all three, plus `web-dashboard/src/lib/utils.js`
+   (see `DIAMBIL`, the optional post-`SELESAI` "handed to warga" state, for a worked example).
+6. **Two "grok"-style traps are not relevant here, but two real ones are:** the backend serves
+   uploaded files from the root path `/uploads/:filename` (not `/api/uploads/...`), and every
+   `count`/`limit` coming from a query string is coerced with `toPositiveInt` (cap 1000).
+   Also: **each service must load its own `.env`** (`backend/src/index.js` calls `dotenv.config()`;
+   `wa-bot/src/index.js` uses `import 'dotenv/config'` as its FIRST import — a body-level
+   `dotenv.config()` there would run too late, see `AGENTS.md` Configuration). Without it `BOT_API_KEY` is empty, the backend answers 401 to every
+   bot request, and the bot looks connected but cannot reply. `.env` files are never committed, so a
+   fresh clone/zip must create them (see `docs/CARA_PAKAI.md` §1).
+7. **Code, identifiers and commit messages in English.** Indonesian is correct for anything a
+   resident or operator reads (WhatsApp messages, dashboard labels) and for the guides in `docs/`
+   and `tests/`, which the operator must be able to follow.
+
+## Boundaries
+
+Never touch or commit: `.env`, `backend/data/dukcapil.db`, `backend/uploads/`, `wa-bot/auth/`,
+`node_modules/`, `web-dashboard/dist/`.
+
+## Dashboard conventions
+
+- Clean login interface: no demo quick-fill helper buttons; credentials must be entered manually
+  or looked up in README / CARA_PAKAI / startup banner.
+- Labels are factual Indonesian — no invented status indicators (no pulsing dots, no "Live"
+  or "Node" claims). Keep the look formal; skeletons are fine, fake "live" badges are not.
+- Statistics must mean what the label says: `statusCountsToday` is for "today" cards while
+  `statusCounts` covers all dates, and `byKecamatan` counts only tickets still running.
+- Times are rendered as WIB explicitly (`web-dashboard/src/lib/utils.js`), not in the laptop's zone.
+- `vite.config.js` sets up reverse-proxy to `http://localhost:3001` for `/api` and `/uploads` during development.
+- Database state defaults to fresh & clean (0 citizen tickets/uploads). Running `seed:demo` is strictly
+  optional for rehearsals, and `seed:demo -- --clean` wipes it clean again.
+
+## Known limitations (by scope, not oversights)
+
+- NIK is format-checked (16 digits) only; there is no connection to the real population database.
+- Uploaded documents are served via the root path `/uploads/:filename` behind JWT auth + kecamatan scoping (see rule 6). The random filename is a defense-in-depth layer, not the access boundary.
+- Conversation state is stored as JSON files under `wa-bot/data/conversations/`.
+
+## Production (VPS)
+
+systemd units `dukcapil-backend.service` + `dukcapil-bot.service` are installed directly on the VPS
+(`enabled`, `Restart=always`, env via `EnvironmentFile`; the old `deploy/` folder was removed).
+Both units run an `ExecStartPre` single-instance guard that kills any other `node src/index.js` with
+the same WorkingDirectory before starting — never run the bot manually alongside systemd, two Baileys
+clients on one session get rejected with WhatsApp status 440 and reconnect-loop. `npm start` is for
+the laptop only (dev/demo on Windows), not the VPS. Backend binds `HOST` (default `127.0.0.1`).
+

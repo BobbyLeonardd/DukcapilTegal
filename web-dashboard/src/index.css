@@ -1,0 +1,319 @@
+@import "tailwindcss";
+
+:root {
+  /* Civic Green: institutional surfaces with restrained gold accents. */
+  --background: #F4F7F3;
+  --foreground: #173229;
+  --card: #FFFFFF;
+  --card-foreground: #173229;
+  --muted: #E9F0EC;
+  --muted-foreground: #5D7068;
+  --border: #D8E2DC;
+  --primary: #1F5C49;
+  --primary-hover: #174839;
+  --primary-foreground: #FFFFFF;
+  --secondary: #3F5B50;
+  --secondary-hover: #30483E;
+  --secondary-foreground: #FFFFFF;
+  --accent: #1F5C49;
+  --accent-hover: #174839;
+  --accent-foreground: #FFFFFF;
+  --destructive: #DC2626;
+  --destructive-hover: #B91C1C;
+  --destructive-foreground: #FFFFFF;
+  --ring: #1F5C49;
+  --radius: 0.625rem;
+  --gold: #C99A2E;
+  --gold-soft: #F8EFD8;
+  --sidebar: #12382D;
+  --sidebar-deep: #0B2A21;
+
+  /* Status tones */
+  --status-waiting: #D97706;
+  --status-valid: #059669;
+  --status-process: #2563EB;
+  --status-done: #475569;
+  --status-invalid: #DC2626;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-hover: var(--secondary-hover);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-ring: var(--ring);
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-deep: var(--sidebar-deep);
+  --color-slate-50: #F4F7F3;
+  --color-slate-100: #E9F0EC;
+  --color-slate-200: #D8E2DC;
+  --color-slate-300: #BCCBC3;
+  --color-slate-400: #84988F;
+  --color-slate-500: #5D7068;
+  --color-slate-600: #465C53;
+  --color-slate-700: #30483E;
+  --color-slate-800: #203B31;
+  --color-slate-900: #173229;
+  --color-slate-950: #0B241C;
+  --color-blue-50: #EEF7F2;
+  --color-blue-100: #D8EDE1;
+  --color-blue-200: #B3DAC4;
+  --color-blue-300: #83BE9F;
+  --color-blue-400: #4E9875;
+  --color-blue-500: #2D7558;
+  --color-blue-600: #1F5C49;
+  --color-blue-700: #174839;
+  --color-blue-800: #12382D;
+  --color-blue-900: #0E2D24;
+  --color-blue-950: #071B15;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  letter-spacing: -0.011em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Minimal Swiss heading hierarchy */
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+
+.shadow-soft { box-shadow: 0 4px 16px rgba(18, 56, 45, 0.06); }
+.shadow-soft-md { box-shadow: 0 12px 32px rgba(18, 56, 45, 0.10); }
+.shadow-soft-lg { box-shadow: 0 18px 45px rgba(18, 56, 45, 0.14); }
+
+/* Smooth micro-interactions */
+.transition-soft {
+  transition: all 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Toast entrance */
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.animate-toast-in {
+  animation: toast-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Custom minimal scrollbar */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #BCCBC3; border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: #84988F; }
+
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* Visible keyboard focus for accessibility */
+:where(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Tabular numbers for accurate column alignments */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Button variants */
+.btn-primary,
+.btn-secondary,
+.btn-destructive,
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: var(--radius);
+  padding: 0.5rem 0.875rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  cursor: pointer;
+  min-height: 2.5rem;
+  transition: background 150ms cubic-bezier(0.16, 1, 0.3, 1), border-color 150ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms cubic-bezier(0.16, 1, 0.3, 1), transform 100ms ease;
+}
+.btn-primary:active,
+.btn-secondary:active,
+.btn-destructive:active {
+  transform: scale(0.99);
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-foreground);
+  border: 1px solid var(--accent);
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  background: #FFFFFF;
+  color: var(--primary);
+  border: 1px solid var(--border);
+}
+.btn-secondary:hover:not(:disabled) {
+  background: var(--muted);
+  border-color: var(--primary);
+}
+
+.btn-destructive {
+  background: var(--destructive);
+  color: var(--destructive-foreground);
+  border: 1px solid var(--destructive);
+}
+.btn-destructive:hover:not(:disabled) {
+  background: var(--destructive-hover);
+  border-color: var(--destructive-hover);
+}
+.btn-destructive:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-ghost {
+  background: transparent;
+  color: #475569;
+  border: 1px solid transparent;
+}
+.btn-ghost:hover:not(:disabled) {
+  background: var(--muted);
+  color: var(--primary);
+}
+
+/* Responsiveness & zoom-fluid utility */
+html, body {
+  width: 100%;
+  min-height: 100%;
+  overflow-x: hidden;
+  text-size-adjust: 100%;
+  -webkit-text-size-adjust: 100%;
+}
+
+.responsive-table-container {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 639px) {
+  .mobile-card-table,
+  .mobile-card-table tbody,
+  .mobile-card-table tr,
+  .mobile-card-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .mobile-card-table thead {
+    display: none;
+  }
+
+  .mobile-card-table tbody {
+    padding: 0.75rem;
+  }
+
+  .mobile-card-table tbody tr {
+    margin-bottom: 0.75rem;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background: var(--card);
+    box-shadow: 0 4px 14px rgba(18, 56, 45, 0.05);
+  }
+
+  .mobile-card-table tbody tr:last-child {
+    margin-bottom: 0;
+  }
+
+  .mobile-card-table tbody td[data-label] {
+    display: grid;
+    grid-template-columns: minmax(7.25rem, 38%) minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 0.65rem 0.8rem;
+    text-align: left;
+    white-space: normal;
+    border-bottom: 1px solid var(--muted);
+  }
+
+  .mobile-card-table tbody td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted-foreground);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .mobile-card-table tbody td[data-label]:last-child {
+    border-bottom: 0;
+  }
+
+  .mobile-card-table tbody td[data-label]:last-child a,
+  .mobile-card-table tbody td[data-label]:last-child button {
+    min-height: 2.5rem;
+  }
+
+  .mobile-card-table tbody td[colspan] {
+    padding: 2rem 1rem;
+  }
+}
+
+/* iOS Safari Safe Area support */
+@supports (padding-bottom: env(safe-area-inset-bottom)) {
+  .pb-safe {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 1rem);
+  }
+}
+
+/* Respect the user's motion preference: keep spinners/toasts/transitions from animating. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
