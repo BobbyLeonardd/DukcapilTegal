@@ -166,9 +166,13 @@ export async function reportNotifications(ids, failures = []) {
   return request('POST', '/bot/notifications/sent', { ids, failed: failures });
 }
 
-// Housekeeping: tutup tiket DIAJUKAN yang telantar supaya tidak mengunci warga dari pengajuan baru.
-export async function expireStaleTickets(maxAgeHours = 72) {
-  return request('POST', '/bot/maintenance/expire', { max_age_hours: maxAgeHours });
+// Housekeeping: peringatkan tiket yang hampir telantar, lalu tutup yang sudah lewat ambang —
+// supaya warga masih sempat melanjutkan sebelum tiketnya ditutup otomatis.
+export async function expireStaleTickets(maxAgeHours = 72, warnBeforeHours = 12) {
+  return request('POST', '/bot/maintenance/expire', {
+    max_age_hours: maxAgeHours,
+    warn_before_hours: warnBeforeHours,
+  });
 }
 
 export async function submitRating(pengajuanId, rating, komentar, noWa) {

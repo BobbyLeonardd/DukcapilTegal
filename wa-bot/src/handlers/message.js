@@ -22,6 +22,19 @@ import { writeFile, readFile, unlink, mkdir } from 'fs/promises';
 import { existsSync } from 'fs';
 import { join } from 'path';
 
+// Emoji status dipakai konsisten di balasan STATUS dan daftar ANTREAN.
+const STATUS_EMOJI = {
+  DIAJUKAN: '📋',
+  MENUNGGU_VERIFIKASI: '⏳',
+  VALID: '✅',
+  INVALID: '❌',
+  DIPROSES: '🔄',
+  SELESAI: '🎉',
+  DIAMBIL: '📦',
+  CANCELED: '🚫',
+  EXPIRED: '⌛',
+};
+
 const TMP_DIR = './tmp';
 const MAX_MEDIA_BYTES = Number(process.env.BOT_MAX_MEDIA_BYTES) || 5 * 1024 * 1024;
 
@@ -106,7 +119,7 @@ export async function handleMessage(sock, msg) {
     // tipe baru apa pun dari versi WhatsApp mendatang) WAJIB dibalas — terutama pesan
     // pertama seorang warga: bot tidak boleh terkesan mati. Tipe baru otomatis ditangkap di sini.
     return sock.sendMessage(jid, {
-      text: 'Format pesan ini belum didukung sistem.\n\nSilakan ketik BANTUAN untuk melihat panduan, atau kirim foto (JPG/PNG) / PDF dokumen yang diperlukan.',
+      text: '⚠️ Format pesan ini belum didukung sistem.\n\nSilakan ketik *BANTUAN* untuk melihat panduan, atau kirim foto (JPG/PNG) / PDF dokumen yang diperlukan.',
     });
   }
 
@@ -121,8 +134,23 @@ export async function handleMessage(sock, msg) {
   }
 
   if (upper === 'MENU' || upper === 'HALO' || upper === 'HI') {
+    // Kalau warga kembali ke menu saat pengajuan masih berjalan (tahap unggah dokumen),
+    // jangan biarkan dia mengira progresnya hilang: tiketnya masih DIAJUKAN di server dan
+    // dokumen yang sudah terkirim tersimpan. Sertakan nomornya supaya cukup ketik
+    // LANJUT <nomor> untuk melanjutkan — tanpa mengulang dari nol.
+    const UPLOAD_STEPS = ['upload_dokumen', 'upload_back_confirm', 'pilih_jenis_dokumen'];
+    // Catatan bisa berupa string (jalur sesi) atau Promise (jalur backend). Sengaja TIDAK
+    // di-await di sini: sendWelcome yang menunggunya setelah daftar lokasi diambil, sehingga
+    // kedua panggilan backend berjalan paralel dan menu tidak menanggung jumlah keduanya.
+    let catatan = '';
+    if (session.pengajuan_id && UPLOAD_STEPS.includes(session.step)) {
+      catatan = `\n\n📌 Pengajuan *${session.nomor_antrean}* masih berjalan dan dokumen yang sudah Anda kirim tetap tersimpan.\nKetik *LANJUT* ${session.nomor_antrean} untuk melanjutkan pengunggahan.`;
+    } else if (!session.pengajuan_id) {
+      // Sesi bot hilang (mis. bot sempat restart) padahal tiketnya masih menggantung di server.
+      catatan = catatanPengajuanMenggantung(jid);
+    }
     resetSession(jid);
-    return sendWelcome(sock, jid);
+    return sendWelcome(sock, jid, catatan);
   }
 
   if (upper.startsWith('ULANG ')) {
@@ -221,7 +249,7 @@ export async function handleMessage(sock, msg) {
       if (msg.message?.imageMessage || msg.message?.documentMessage) {
         return handleUpload(sock, jid, msg);
       }
-      return sock.sendMessage(jid, { text: 'Kirim foto atau PDF dokumen, atau ketik SELESAI apabila semua sudah terkirim.\n\nKetik KEMBALI untuk memilih layanan lain. Ketik MENU untuk menu utama.' });
+      return sock.sendMessage(jid, { text: '📎 Kirim foto atau PDF dokumen, atau ketik *SELESAI* apabila semua sudah terkirim.\n\nKetik *KEMBALI* untuk memilih layanan lain. Ketik *MENU* untuk menu utama.' });
 
     case 'upload_back_confirm':
       // After KEMBALI at upload stage — any non-command input returns to upload flow.
@@ -230,14 +258,14 @@ export async function handleMessage(sock, msg) {
         return handleUpload(sock, jid, msg);
       }
       return sock.sendMessage(jid, {
-        text: `Kembali ke tahap unggah pengajuan ${session.nomor_antrean}.\n\nKirim dokumen yang belum terkirim, atau ketik SELESAI jika sudah lengkap.\nKetik BATAL ${session.nomor_antrean} untuk membatalkan pengajuan ini.`,
+        text: `📎 Kembali ke tahap unggah pengajuan ${session.nomor_antrean}.\n\nKirim dokumen yang belum terkirim, atau ketik *SELESAI* jika sudah lengkap.\nKetik *BATAL* ${session.nomor_antrean} untuk membatalkan pengajuan ini.`,
       });
 
     case 'await_rating':
       if (/^[1-5]$/.test(upper)) {
         return handleRating(sock, jid, parseInt(upper));
       }
-      return sock.sendMessage(jid, { text: 'Masukkan penilaian 1-5:' });
+      return sock.sendMessage(jid, { text: '⭐ Masukkan penilaian 1-5:' });
 
     default:
       return sendWelcome(sock, jid);
@@ -297,14 +325,44 @@ function labelLangkah(step) {
 async function sendBantuan(sock, jid, session) {
   const langkah = session ? labelLangkah(session.step) : null;
   const konteks = langkah
-    ? `Anda sedang berada pada tahap ${langkah}. Mengetik BANTUAN tidak menghapus data alur Anda; ketik KEMBALI untuk mundur satu langkah, atau MENU untuk memulai dari awal.\n\n`
+    ? `🧭 Anda sedang berada pada tahap ${langkah}. Mengetik *BANTUAN* tidak menghapus data alur Anda; ketik *KEMBALI* untuk mundur satu langkah, atau *MENU* untuk memulai dari awal.\n\n`
     : '';
   await sock.sendMessage(jid, {
-    text: `${konteks}Panduan Penggunaan Layanan WhatsApp Dukcapil Kota Tegal\n\nPerintah utama:\n• HALO / MENU — memulai pengajuan baru (kembali ke awal)\n• STATUS [nomor antrean] — memeriksa status pengajuan\n• ANTREAN — daftar seluruh pengajuan atas nomor Anda\n• LANJUT [nomor antrean] — melanjutkan unggah dokumen yang tertunda\n• ULANG [nomor antrean] — mengunggah ulang dokumen yang ditolak\n• BATAL [nomor antrean] — membatalkan pengajuan (hanya status DIAJUKAN)\n• SYARAT — melihat persyaratan seluruh layanan\n• INFO — lokasi, jam layanan, dan kontak\n• KEMBALI — kembali satu langkah\n• BANTUAN — menampilkan panduan ini\n\nSaat mengunggah dokumen:\n• Kirim foto (JPG/PNG) atau PDF satu per satu, ukuran maksimal 5 MB per berkas\n• Ketik SELESAI apabila seluruh dokumen telah terkirim\n• Ketik BATAL KIRIM untuk membuang berkas yang salah kirim\n\nPenilaian layanan:\n• Balas dengan angka 1-5 pada pesan penilaian yang dikirim sistem, atau cukup ketik angka 1-5 setelah perintah ANTREAN`,
+    text: `${konteks}❓ Panduan Penggunaan Layanan WhatsApp Dukcapil Kota Tegal\n\n🧭 Perintah utama:\n• 🆕 *HALO* / *MENU* — memulai pengajuan baru (kembali ke awal)\n• 📋 *STATUS* [nomor antrean] — memeriksa status pengajuan\n• 📂 *ANTREAN* — daftar seluruh pengajuan atas nomor Anda\n• ▶️ *LANJUT* [nomor antrean] — melanjutkan unggah dokumen yang tertunda\n• 🔁 *ULANG* [nomor antrean] — mengunggah ulang dokumen yang ditolak\n• 🚫 *BATAL* [nomor antrean] — membatalkan pengajuan (hanya status DIAJUKAN)\n• 📄 *SYARAT* — melihat persyaratan seluruh layanan\n• 🏛️ *INFO* — lokasi, jam layanan, dan kontak\n• ↩️ *KEMBALI* — kembali satu langkah\n• ❓ *BANTUAN* — menampilkan panduan ini\n\n📎 Saat mengunggah dokumen:\n• 📷 Kirim foto (JPG/PNG) atau PDF satu per satu, ukuran maksimal 5 MB per berkas\n• ✅ Ketik *SELESAI* apabila seluruh dokumen telah terkirim\n• 🗑️ Ketik *BATAL KIRIM* untuk membuang berkas yang salah kirim\n\n⭐ Penilaian layanan:\n• 🔢 Balas dengan angka 1-5 pada pesan penilaian yang dikirim sistem, atau cukup ketik angka 1-5 setelah perintah *ANTREAN*`,
   });
 }
 
-async function sendWelcome(sock, jid) {
+// Sesi bot bisa hilang (bot restart, atau sesi lokal ter-evict) sementara tiket warga masih
+// DIAJUKAN / INVALID di server. Tanpa catatan ini warga cuma melihat menu biasa dan tidak tahu
+// pengajuannya belum selesai — maupun nomor yang harus dia ketik untuk melanjutkan.
+async function catatanPengajuanMenggantung(jid) {
+  const noWa = resolveWargaNo(jid);
+  // LID yang belum teresolusi tidak akan cocok dengan no_wa mana pun di backend — lewati.
+  if (!/^62\d{8,14}$/.test(String(noWa || ''))) return '';
+  let timer;
+  try {
+    const batasWaktu = new Promise((r) => { timer = setTimeout(() => r(null), 3000); });
+    // getMyPengajuan yang kalah balapan tetap ditutup dengan .catch supaya tidak ada
+    // rejection tak tertangani setelah timeout.
+    const res = await Promise.race([getMyPengajuan(noWa, 10).catch(() => null), batasWaktu]);
+    const rows = Array.isArray(res?.data) ? res.data : [];
+    const menggantung = rows.filter((r) => r.status === 'DIAJUKAN' || r.status === 'INVALID');
+    if (!menggantung.length) return '';
+    const baris = menggantung
+      .map((r) => (r.status === 'INVALID'
+        ? `• *${r.nomor_antrean}* — dokumen ditolak, ketik *ULANG* ${r.nomor_antrean}`
+        : `• *${r.nomor_antrean}* — dokumen belum lengkap, ketik *LANJUT* ${r.nomor_antrean}`))
+      .join('\n');
+    return `\n\n📌 Anda masih punya pengajuan yang belum selesai:\n${baris}`;
+  } catch {
+    // Backend tidak terjangkau: menu tetap tampil tanpa catatan, warga tidak dihambat.
+    return '';
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function sendWelcome(sock, jid, catatan = '') {
   resetSession(jid);
   setStep(jid, 'pilih_kecamatan');
 
@@ -314,14 +372,18 @@ async function sendWelcome(sock, jid) {
   const regularKec = options.filter((o) => o.type === 'kecamatan');
   const jemputBola = options.filter((o) => o.type === 'jemput_bola');
 
-  let listText = regularKec.map((k, i) => `${i + 1}. ${k.nama}`).join('\n');
+  let listText = regularKec.map((k, i) => `🏢 ${i + 1}. ${k.nama}`).join('\n');
   if (jemputBola.length > 0) {
     const jbText = jemputBola.map((jb, i) => `${regularKec.length + i + 1}. ${jb.nama}`).join('\n');
-    listText += `\n\nTitik Layanan Jemput Bola atau Keliling:\n${jbText}`;
+    listText += `\n\n🚐 Titik Layanan Jemput Bola atau Keliling:\n${jbText}`;
   }
 
+  // catatan dapat berupa string atau Promise — tunggu di sini supaya paralel dengan
+  // pengambilan daftar lokasi di atas, bukan berurutan sebelumnya.
+  const catatanTeks = await catatan;
+
   await sock.sendMessage(jid, {
-    text: `Selamat datang di Layanan Adminduk Kota Tegal.\n\nPilih lokasi pelayanan Anda:\n${listText}\n\nKetik nomor lokasi untuk memulai pengajuan.\n\nLainnya:\n• STATUS [nomor antrean]: periksa status\n• ANTREAN: daftar pengajuan Anda\n• LANJUT [nomor antrean]: lanjutkan unggah dokumen\n• ULANG [nomor antrean]: unggah ulang dokumen yang ditolak\n• BATAL [nomor antrean]: batalkan pengajuan\n• SYARAT: lihat persyaratan semua layanan\n• INFO: lokasi dan jam layanan TPDK\n• BANTUAN: panduan\n\nPetunjuk: apabila salah memilih, ketik KEMBALI (kembali satu langkah) atau MENU (kembali ke menu utama).`,
+    text: `👋 Selamat datang di Layanan Adminduk Kota Tegal.\n\n📍 Pilih lokasi pelayanan Anda:\n${listText}\n\n👉 Ketik nomor lokasi untuk memulai pengajuan.\n\n📢 Lainnya:\n• 📋 *STATUS* [nomor antrean]: periksa status\n• 📂 *ANTREAN*: daftar pengajuan Anda\n• ▶️ *LANJUT* [nomor antrean]: lanjutkan unggah dokumen\n• 🔁 *ULANG* [nomor antrean]: unggah ulang dokumen yang ditolak\n• 🚫 *BATAL* [nomor antrean]: batalkan pengajuan\n• 📄 *SYARAT*: lihat persyaratan semua layanan\n• 🏛️ *INFO*: lokasi dan jam layanan TPDK\n• ❓ *BANTUAN*: panduan\n\n💡 Petunjuk: apabila salah memilih, ketik *KEMBALI* (kembali satu langkah) atau *MENU* (kembali ke menu utama).${catatanTeks}`,
   });
 }
 
@@ -336,7 +398,7 @@ async function handlePilihKecamatan(sock, jid, text) {
   const num = parseInt(text.trim());
   if (!num || num < 1 || num > options.length) {
     return sock.sendMessage(jid, {
-      text: `Pilih nomor 1-${options.length} sesuai daftar lokasi pelayanan.\n\nKetik MENU untuk menu utama.`,
+      text: `📍 Pilih nomor 1-${options.length} sesuai daftar lokasi pelayanan.\n\nKetik *MENU* untuk menu utama.`,
     });
   }
 
@@ -360,16 +422,16 @@ async function handlePilihKecamatan(sock, jid, text) {
   setStep(jid, 'pilih_kategori');
 
   const lokasiDisplay = selected.lokasi_nama_asli ? `${selected.lokasi_nama_asli} (Jemput Bola)` : selected.nama;
-  const list = KATEGORI_LIST.map((k, i) => `${String(i + 1).padStart(2, '0')}. ${k.nama}`).join('\n');
+  const list = KATEGORI_LIST.map((k, i) => `📁 ${String(i + 1).padStart(2, '0')}. ${k.nama}`).join('\n');
   await sock.sendMessage(jid, {
-    text: `Lokasi: ${lokasiDisplay}\n\nPilih kategori layanan:\n${list}\n\nKetik nomor layanan. Ketik KEMBALI untuk mengganti lokasi. Ketik MENU untuk menu utama.`,
+    text: `📍 Lokasi: ${lokasiDisplay}\n\n📋 Pilih kategori layanan:\n${list}\n\nKetik nomor layanan. Ketik *KEMBALI* untuk mengganti lokasi. Ketik *MENU* untuk menu utama.`,
   });
 }
 
 async function handlePilihKategori(sock, jid, text) {
   const num = parseInt(text.trim());
   if (!num || num < 1 || num > KATEGORI_LIST.length) {
-    return sock.sendMessage(jid, { text: `Pilih nomor 1-${KATEGORI_LIST.length}.\n\nKetik KEMBALI untuk mengganti kecamatan. Ketik MENU untuk menu utama.` });
+    return sock.sendMessage(jid, { text: `📋 Pilih nomor 1-${KATEGORI_LIST.length}.\n\nKetik *KEMBALI* untuk mengganti kecamatan. Ketik *MENU* untuk menu utama.` });
   }
   const kat = KATEGORI_LIST[num - 1];
   updateSession(jid, {
@@ -382,15 +444,15 @@ async function handlePilihKategori(sock, jid, text) {
     const res = await getLayanan();
     const subs = res.sub.filter((s) => s.kategori_id === kat.id);
     if (!subs.length) {
-      return sock.sendMessage(jid, { text: 'Tidak ada sub-layanan untuk kategori ini.' });
+      return sock.sendMessage(jid, { text: '📋 Tidak ada sub-layanan untuk kategori ini.' });
     }
     updateSession(jid, { _subs: subs });
     setStep(jid, 'pilih_sub');
 
-    const list = subs.map((s, i) => `${i + 1}. ${s.nama}`).join('\n');
-    await sock.sendMessage(jid, { text: `Layanan: ${kat.nama}\n\nPilih jenis:\n${list}\n\nKetik nomor layanan. Ketik KEMBALI untuk mengganti kategori. Ketik MENU untuk menu utama.` });
+    const list = subs.map((s, i) => `📌 ${i + 1}. ${s.nama}`).join('\n');
+    await sock.sendMessage(jid, { text: `📋 Layanan: ${kat.nama}\n\nPilih jenis:\n${list}\n\nKetik nomor layanan. Ketik *KEMBALI* untuk mengganti kategori. Ketik *MENU* untuk menu utama.` });
   } catch (e) {
-    return sock.sendMessage(jid, { text: 'Data layanan tidak dapat dimuat. Silakan coba kembali beberapa saat lagi.' });
+    return sock.sendMessage(jid, { text: '⚠️ Data layanan tidak dapat dimuat. Silakan coba kembali beberapa saat lagi.' });
   }
 }
 
@@ -399,11 +461,11 @@ async function handlePilihSub(sock, jid, text) {
   const subs = session._subs;
   if (!subs) {
     setStep(jid, 'pilih_kategori');
-    return sock.sendMessage(jid, { text: 'Sesi berakhir. Silakan mulai ulang dengan ketik MENU.' });
+    return sock.sendMessage(jid, { text: '🔄 Sesi berakhir. Silakan mulai ulang dengan ketik *MENU*.' });
   }
   const num = parseInt(text.trim());
   if (!num || num < 1 || num > subs.length) {
-    return sock.sendMessage(jid, { text: `Pilih nomor 1-${subs.length}.\n\nKetik KEMBALI untuk mengganti layanan. Ketik MENU untuk menu utama.` });
+    return sock.sendMessage(jid, { text: `📋 Pilih nomor 1-${subs.length}.\n\nKetik *KEMBALI* untuk mengganti layanan. Ketik *MENU* untuk menu utama.` });
   }
   const sub = subs[num - 1];
   const persyaratan = parsePersyaratan(sub.persyaratan_json);
@@ -415,10 +477,10 @@ async function handlePilihSub(sock, jid, text) {
     // Step ikut mundur ke pilih_kategori (sama seperti KEMBALI): kalau tetap 'pilih_sub' tanpa
     // _subs, input berikutnya jatuh ke "Sesi berakhir" padahal pesan menjanjikan KEMBALI.
     setStep(jid, 'pilih_kategori');
-    const docList = persyaratan.map((d, i) => `${i + 1}. ${d}`).join('\n');
-    const katList = KATEGORI_LIST.map((k, i) => `${String(i + 1).padStart(2, '0')}. ${k.nama}`).join('\n');
+    const docList = persyaratan.map((d, i) => `• ${i + 1}. ${d}`).join('\n');
+    const katList = KATEGORI_LIST.map((k, i) => `📁 ${String(i + 1).padStart(2, '0')}. ${k.nama}`).join('\n');
     return sock.sendMessage(jid, {
-      text: `Layanan: ${sub.nama}\n\nLayanan ini TIDAK dilayani di TPDK kecamatan, melainkan di ${KANTOR_PUSAT.nama}.\n${KANTOR_PUSAT.alamat}\nTelp: ${KANTOR_PUSAT.telepon}\n\nDokumen yang perlu dibawa:\n${docList}\n\nJam layanan:\n${KANTOR_PUSAT.jam}\n\nSilakan datang langsung ke kantor tersebut. Layanan adminduk tidak dipungut biaya.\n\nPilih kategori layanan lain:\n${katList}\n\nKetik nomor layanan. Ketik KEMBALI untuk memilih lokasi lain. Ketik MENU untuk menu utama.`,
+      text: `🏢 Layanan: ${sub.nama}\n\nLayanan ini TIDAK dilayani di TPDK kecamatan, melainkan di ${KANTOR_PUSAT.nama}.\n${KANTOR_PUSAT.alamat}\nTelp: ${KANTOR_PUSAT.telepon}\n\n📄 Dokumen yang perlu dibawa:\n${docList}\n\nJam layanan:\n${KANTOR_PUSAT.jam}\n\nSilakan datang langsung ke kantor tersebut. Layanan adminduk tidak dipungut biaya.\n\nPilih kategori layanan lain:\n${katList}\n\nKetik nomor layanan. Ketik *KEMBALI* untuk memilih lokasi lain. Ketik *MENU* untuk menu utama.`,
     });
   }
 
@@ -430,24 +492,24 @@ async function handlePilihSub(sock, jid, text) {
   });
   setStep(jid, 'input_nik');
 
-  const docList = persyaratan.map((d, i) => `${i + 1}. ${d}`).join('\n');
+  const docList = persyaratan.map((d, i) => `• ${i + 1}. ${d}`).join('\n');
   const hadir = sub.catatan_hadir ? `\nCatatan: ${sub.catatan_hadir}\n` : '';
   await sock.sendMessage(jid, {
-    text: `${session.kategori_nama} - ${sub.nama}\n\nDokumen wajib:\n${docList}\n${hadir}\nMasukkan NIK (16 digit angka):\n\nKetik KEMBALI untuk memilih jenis layanan lain. Ketik MENU untuk menu utama.`,
+    text: `📄 ${session.kategori_nama} - ${sub.nama}\n\nDokumen wajib:\n${docList}\n${hadir}\n🧾 Masukkan NIK (16 digit angka):\n\nKetik *KEMBALI* untuk memilih jenis layanan lain. Ketik *MENU* untuk menu utama.`,
   });
 }
 
 async function handleInputNik(sock, jid, text) {
   const nik = text.trim();
   if (nik.length !== 16 || !/^\d{16}$/.test(nik)) {
-    return sock.sendMessage(jid, { text: 'NIK harus 16 digit angka. Silakan coba lagi:\n\nKetik KEMBALI untuk memilih layanan lain. Ketik MENU untuk menu utama.' });
+    return sock.sendMessage(jid, { text: '⚠️ NIK harus 16 digit angka. Silakan coba lagi:\n\nKetik *KEMBALI* untuk memilih layanan lain. Ketik *MENU* untuk menu utama.' });
   }
 
   updateSession(jid, { _pendingNik: nik });
   setStep(jid, 'input_nama');
 
   await sock.sendMessage(jid, {
-    text: `NIK diterima.\n\nSelanjutnya, masukkan NAMA LENGKAP pemohon sesuai KTP atau KK.\nNama tersebut akan dilihat petugas pada dasbor, sehingga mohon ditulis lengkap tanpa gelar.\n\nKetik KEMBALI untuk memilih layanan lain. Ketik MENU untuk menu utama.`,
+    text: `✅ NIK diterima.\n\n👤 Selanjutnya, masukkan NAMA LENGKAP pemohon sesuai KTP atau KK.\nNama tersebut akan dilihat petugas pada dasbor, sehingga mohon ditulis lengkap tanpa gelar.\n\nKetik *KEMBALI* untuk memilih layanan lain. Ketik *MENU* untuk menu utama.`,
   });
 }
 
@@ -455,7 +517,7 @@ async function handleInputNama(sock, jid, text) {
   const nama = text.trim().replace(/\s+/g, ' ');
   if (nama.length < 3 || nama.length > 60 || !/^[A-Za-z.,'\s-]+$/.test(nama)) {
     return sock.sendMessage(jid, {
-      text: 'Nama harus 3-60 karakter dan hanya berisi huruf (tanpa gelar atau angka). Contoh: Ahmad Fauzi\n\nKetik MENU untuk menu utama.',
+      text: '⚠️ Nama harus 3-60 karakter dan hanya berisi huruf (tanpa gelar atau angka). Contoh: Ahmad Fauzi\n\nKetik *MENU* untuk menu utama.',
     });
   }
 
@@ -465,7 +527,7 @@ async function handleInputNama(sock, jid, text) {
 
   const lokasiLabel = session.lokasi_nama ? `Lokasi: ${session.lokasi_nama} (Jemput Bola)` : `Kecamatan: ${session.kecamatan_nama}`;
   await sock.sendMessage(jid, {
-    text: `Mohon periksa kembali sebelum melanjutkan:\n\n${lokasiLabel}\nLayanan: ${session.kategori_nama} - ${session.sub_layanan_nama}\nNIK: ${session._pendingNik}\nNama: ${nama}\n\nKetik YA untuk melanjutkan dan membuat nomor antrean.\nKetik ULANGI untuk mengisi ulang NIK dan nama.\nKetik KEMBALI untuk memilih layanan lain.\nKetik MENU untuk menu utama.`,
+    text: `🔎 Mohon periksa kembali sebelum melanjutkan:\n\n${lokasiLabel}\nLayanan: ${session.kategori_nama} - ${session.sub_layanan_nama}\nNIK: ${session._pendingNik}\nNama: ${nama}\n\nKetik *YA* untuk melanjutkan dan membuat nomor antrean.\nKetik *ULANGI* untuk mengisi ulang NIK dan nama.\nKetik *KEMBALI* untuk memilih layanan lain.\nKetik *MENU* untuk menu utama.`,
   });
 }
 
@@ -482,7 +544,7 @@ async function handleKonfirmasiNik(sock, jid, text) {
       if (check.active >= 2) {
         setStep(jid, 'idle');
         return sock.sendMessage(jid, {
-          text: 'Anda masih memiliki 2 pengajuan aktif. Selesaikan atau periksa status pengajuan Anda terlebih dahulu (STATUS [nomor antrean]) sebelum membuat pengajuan baru.\n\nKetik MENU untuk menu utama.',
+          text: '⚠️ Anda masih memiliki 2 pengajuan aktif. Selesaikan atau periksa status pengajuan Anda terlebih dahulu (*STATUS* [nomor antrean]) sebelum membuat pengajuan baru.\n\nKetik *MENU* untuk menu utama.',
         });
       }
     } catch {
@@ -503,7 +565,7 @@ async function handleKonfirmasiNik(sock, jid, text) {
 
       if (res && res.error) {
         console.error('[Bot] createPengajuan ditolak backend:', res.error);
-        return sock.sendMessage(jid, { text: 'Maaf, layanan sedang tidak dapat diakses. Silakan coba beberapa saat lagi, atau ketik MENU untuk memulai ulang.' });
+        return sock.sendMessage(jid, { text: '⚠️ Maaf, layanan sedang tidak dapat diakses. Silakan coba beberapa saat lagi, atau ketik *MENU* untuk memulai ulang.' });
       }
 
       updateSession(jid, {
@@ -525,7 +587,7 @@ async function handleKonfirmasiNik(sock, jid, text) {
       // WAJIB return: tanpa ini eksekusi jatuh ke pesan "Ketik YA, ULANGI, KEMBALI, atau MENU."
       // setelah nomor antrean terbit — warga melihat instruksi yang salah dan mengira gagal.
       return sock.sendMessage(jid, {
-        text: `Pengajuan berhasil dibuat.\n\nNomor Antrean: ${res.nomor_antrean}\nNama: ${nama}${lokasiDisplay}\nStatus: DIAJUKAN\n\nSilakan unggah dokumen wajib berikut:\n${remaining.map((d, i) => `${i + 1}. ${d}`).join('\n')}\n\nKirim dokumen satu per satu (foto atau PDF). Sistem akan menanyakan jenis setiap dokumen.\nKetik SELESAI apabila seluruh dokumen sudah diunggah.\nKetik BATAL ${res.nomor_antrean} untuk membatalkan pengajuan ini.`,
+        text: `🎉 Pengajuan berhasil dibuat.\n\n🎫 Nomor Antrean: ${res.nomor_antrean}\nNama: ${nama}${lokasiDisplay}\nStatus: DIAJUKAN\n\nSilakan unggah dokumen wajib berikut:\n${remaining.map((d, i) => `• ${i + 1}. ${d}`).join('\n')}\n\nKirim dokumen satu per satu (foto atau PDF). Sistem akan menanyakan jenis setiap dokumen.\nKetik *SELESAI* apabila seluruh dokumen sudah diunggah.\nKetik *BATAL* ${res.nomor_antrean} untuk membatalkan pengajuan ini.`,
       });
     } catch (e) {
       // Pemulihan idempoten: response bisa hilang SETELAH backend commit (timeout/jaringan).
@@ -554,25 +616,25 @@ async function handleKonfirmasiNik(sock, jid, text) {
             ? `\nLokasi: ${session.lokasi_nama} (Jemput Bola)`
             : `\nKecamatan: ${session.kecamatan_nama}`;
           return sock.sendMessage(jid, {
-            text: `Pengajuan berhasil dibuat.\n\nNomor Antrean: ${tiket.nomor_antrean}\nNama: ${nama}${lokasiDisplay}\nStatus: DIAJUKAN\n\nSilakan unggah dokumen wajib berikut:\n${remaining.map((d, i) => `${i + 1}. ${d}`).join('\n')}\n\nKirim dokumen satu per satu (foto atau PDF). Sistem akan menanyakan jenis setiap dokumen.\nKetik SELESAI apabila seluruh dokumen sudah diunggah.\nKetik BATAL ${tiket.nomor_antrean} untuk membatalkan pengajuan ini.`,
+            text: `🎉 Pengajuan berhasil dibuat.\n\n🎫 Nomor Antrean: ${tiket.nomor_antrean}\nNama: ${nama}${lokasiDisplay}\nStatus: DIAJUKAN\n\nSilakan unggah dokumen wajib berikut:\n${remaining.map((d, i) => `• ${i + 1}. ${d}`).join('\n')}\n\nKirim dokumen satu per satu (foto atau PDF). Sistem akan menanyakan jenis setiap dokumen.\nKetik *SELESAI* apabila seluruh dokumen sudah diunggah.\nKetik *BATAL* ${tiket.nomor_antrean} untuk membatalkan pengajuan ini.`,
           });
         }
       } catch {
         // pemeriksaan pemulihan gagal (backend down) — jatuh ke pesan gagal biasa
       }
-      return sock.sendMessage(jid, { text: 'Gagal membuat pengajuan. Ketik ULANGI untuk mencoba kembali atau MENU untuk menu utama.' });
+      return sock.sendMessage(jid, { text: '⚠️ Gagal membuat pengajuan. Ketik *ULANGI* untuk mencoba kembali atau *MENU* untuk menu utama.' });
     }
   } else if (answer === 'ULANGI') {
     updateSession(jid, { _pendingNama: undefined, _pendingNik: undefined });
     setStep(jid, 'input_nik');
-    return sock.sendMessage(jid, { text: 'Silakan masukkan NIK (16 digit angka):' });
+    return sock.sendMessage(jid, { text: '🧾 Silakan masukkan NIK (16 digit angka):' });
   } else if (answer === 'KEMBALI') {
     return handleBack(sock, jid, session);
   } else if (answer === 'MENU') {
     return sendWelcome(sock, jid);
   }
 
-  return sock.sendMessage(jid, { text: 'Ketik YA, ULANGI, KEMBALI, atau MENU.' });
+  return sock.sendMessage(jid, { text: '❗ Ketik *YA*, *ULANGI*, *KEMBALI*, atau *MENU*.' });
 }
 
 // Step-back navigation — undo one step, keep earlier choices
@@ -591,18 +653,18 @@ async function handleBack(sock, jid, session) {
 
     case 'pilih_sub': {
       setStep(jid, 'pilih_kategori');
-      const list = KATEGORI_LIST.map((k, i) => `${String(i + 1).padStart(2, '0')}. ${k.nama}`).join('\n');
+      const list = KATEGORI_LIST.map((k, i) => `📁 ${String(i + 1).padStart(2, '0')}. ${k.nama}`).join('\n');
       return sock.sendMessage(jid, {
-        text: `Pilih kategori layanan:\n${list}\n\nKetik nomor layanan. Ketik KEMBALI untuk memilih kecamatan lain. Ketik MENU untuk menu utama.`,
+        text: `📋 Pilih kategori layanan:\n${list}\n\nKetik nomor layanan. Ketik *KEMBALI* untuk memilih kecamatan lain. Ketik *MENU* untuk menu utama.`,
       });
     }
 
     case 'browse_syarat_sub': {
       setStep(jid, 'browse_syarat_kategori');
-      const list = KATEGORI_LIST.map((k, i) => `${String(i + 1).padStart(2, '0')}. ${k.nama}`).join('\n');
+      const list = KATEGORI_LIST.map((k, i) => `📁 ${String(i + 1).padStart(2, '0')}. ${k.nama}`).join('\n');
       return sock.sendMessage(jid, {
-        text: `Persyaratan Layanan
-Pilih kategori:\n${list}\n\nKetik nomor kategori. Ketik MENU untuk menu utama.`,
+        text: `📄 Persyaratan Layanan
+📋 Pilih kategori:\n${list}\n\nKetik nomor kategori. Ketik MENU untuk menu utama.`,
       });
     }
 
@@ -611,7 +673,7 @@ Pilih kategori:\n${list}\n\nKetik nomor kategori. Ketik MENU untuk menu utama.`,
       // dipertahankan (dulu jatuh ke default → seluruh alur diulang dari pilih kecamatan).
       setStep(jid, 'input_nik');
       return sock.sendMessage(jid, {
-        text: 'Silakan masukkan NIK (16 digit angka):\n\nKetik KEMBALI untuk memilih layanan lain. Ketik MENU untuk menu utama.',
+        text: '🧾 Silakan masukkan NIK (16 digit angka):\n\nKetik *KEMBALI* untuk memilih layanan lain. Ketik *MENU* untuk menu utama.',
       });
     }
 
@@ -619,7 +681,7 @@ Pilih kategori:\n${list}\n\nKetik nomor kategori. Ketik MENU untuk menu utama.`,
       // Pengajuan sudah dibuat di DB — tawarkan cancel atau tetap
       setStep(jid, 'upload_back_confirm');
       return sock.sendMessage(jid, {
-        text: `Pengajuan ${session.nomor_antrean} sudah dibuat dan sebagian dokumen mungkin sudah terkirim.\n\nKetik BATAL ${session.nomor_antrean} untuk membatalkan pengajuan ini, atau melanjutkan pengiriman dokumen.`,
+        text: `⚠️ Pengajuan ${session.nomor_antrean} sudah dibuat dan sebagian dokumen mungkin sudah terkirim.\n\nKetik *BATAL* ${session.nomor_antrean} untuk membatalkan pengajuan ini, atau melanjutkan pengiriman dokumen.`,
       });
     }
 
@@ -629,7 +691,7 @@ Pilih kategori:\n${list}\n\nKetik nomor kategori. Ketik MENU untuk menu utama.`,
       // tetap disimpan sehingga balasan angka 1-5 tetap diterima.
       setStep(jid, 'idle');
       return sock.sendMessage(jid, {
-        text: 'Penilaian dapat diberikan pada waktu lain. Cukup balas dengan angka 1-5 untuk memberikan penilaian.\nKetik MENU untuk menu utama.',
+        text: '⭐ Penilaian dapat diberikan pada waktu lain. Cukup balas dengan angka 1-5 untuk memberikan penilaian.\nKetik *MENU* untuk menu utama.',
       });
     }
 
@@ -641,7 +703,7 @@ Pilih kategori:\n${list}\n\nKetik nomor kategori. Ketik MENU untuk menu utama.`,
       updateSession(jid, { _pendingUpload: undefined });
       setStep(jid, 'upload_dokumen');
       return sock.sendMessage(jid, {
-        text: `Kembali ke tahap unggah pengajuan ${session.nomor_antrean}. Kirim dokumen yang belum terkirim, atau ketik SELESAI jika sudah lengkap.`,
+        text: `📎 Kembali ke tahap unggah pengajuan ${session.nomor_antrean}. Kirim dokumen yang belum terkirim, atau ketik *SELESAI* jika sudah lengkap.`,
       });
     }
 
@@ -653,7 +715,7 @@ Pilih kategori:\n${list}\n\nKetik nomor kategori. Ketik MENU untuk menu utama.`,
 async function handleUpload(sock, jid, msg) {
   const session = getSession(jid);
   if (!session.pengajuan_id) {
-    return sock.sendMessage(jid, { text: 'Sesi tidak valid. Ketik MENU untuk memulai.' });
+    return sock.sendMessage(jid, { text: '⚠️ Sesi tidak valid. Ketik *MENU* untuk memulai.' });
   }
 
   let mediaInfo;
@@ -662,14 +724,14 @@ async function handleUpload(sock, jid, msg) {
   } else if (msg.message.documentMessage) {
     mediaInfo = msg.message.documentMessage;
   } else {
-    return sock.sendMessage(jid, { text: 'Format tidak didukung. Silakan kirim foto atau PDF dokumen.' });
+    return sock.sendMessage(jid, { text: '⚠️ Format tidak didukung. Silakan kirim foto atau PDF dokumen.' });
   }
 
   // Tolak lebih awal tipe berkas yang tidak didukung (Word, ZIP, APK, dsb.) supaya warga diberi
   // tahu sekarang, bukan setelah backend menolak dengan pesan generik.
   const mime = String(mediaInfo.mimetype || '');
   if (mime && !/^(image\/(jpe?g|png)|application\/pdf)$/.test(mime)) {
-    return sock.sendMessage(jid, { text: 'Format tidak didukung. Kirim foto (JPG/PNG) atau PDF dokumen.' });
+    return sock.sendMessage(jid, { text: '⚠️ Format tidak didukung. Kirim foto (JPG/PNG) atau PDF dokumen.' });
   }
   // Backend hanya mengenali image/jpeg (ALLOWED_UPLOADS) — image/jpg dari sebagian HP dinormalkan
   // di sini supaya upload tidak ditolak fileFilter backend.
@@ -683,14 +745,14 @@ async function handleUpload(sock, jid, msg) {
     if (!Number.isFinite(sizeBytes)) sizeBytes = 0;
   }
   if (sizeBytes && sizeBytes > MAX_MEDIA_BYTES) {
-    return sock.sendMessage(jid, { text: 'Berkas terlalu besar (maksimal 5 MB). Silakan kirim berkas dengan ukuran lebih kecil.' });
+    return sock.sendMessage(jid, { text: '⚠️ Berkas terlalu besar (maksimal 5 MB). Silakan kirim berkas dengan ukuran lebih kecil.' });
   }
 
   let buffer;
   try {
     buffer = await downloadMedia(sock, msg);
   } catch {
-    return sock.sendMessage(jid, { text: 'Gagal mengunduh berkas. Silakan kirim ulang foto atau PDF tersebut.' });
+    return sock.sendMessage(jid, { text: '⚠️ Gagal mengunduh berkas. Silakan kirim ulang foto atau PDF tersebut.' });
   }
 
   const { filepath, mimetype } = await saveMedia(mediaInfo, buffer);
@@ -698,7 +760,7 @@ async function handleUpload(sock, jid, msg) {
   const remaining = session.persyaratan.filter((d) => !session.uploaded_docs.includes(d));
   if (!remaining.length) {
     try { await unlink(filepath); } catch {}
-    return sock.sendMessage(jid, { text: 'Semua dokumen sudah diunggah. Ketik SELESAI.' });
+    return sock.sendMessage(jid, { text: '✅ Semua dokumen sudah diunggah. Ketik *SELESAI*.' });
   }
 
   // Kalau tinggal satu dokumen, langsung pakai. Kalau masih ada beberapa, WARGA yang menentukan
@@ -708,7 +770,7 @@ async function handleUpload(sock, jid, msg) {
     updateSession(jid, { _pendingUpload: { filepath, mimetype } });
     setStep(jid, 'pilih_jenis_dokumen');
     return sock.sendMessage(jid, {
-      text: `Dokumen diterima. Silakan pilih jenis dokumen untuk berkas ini:\n\n${remaining.map((d, i) => `${i + 1}. ${d}`).join('\n')}\n\nBalas dengan nomor urut sesuai daftar. Ketik BATAL KIRIM untuk menghapus berkas ini.`,
+      text: `📎 Dokumen diterima. Silakan pilih jenis dokumen untuk berkas ini:\n\n${remaining.map((d, i) => `• ${i + 1}. ${d}`).join('\n')}\n\nBalas dengan nomor urut sesuai daftar. Ketik *BATAL KIRIM* untuk menghapus berkas ini.`,
     });
   }
 
@@ -737,7 +799,7 @@ async function handlePilihJenisDokumen(sock, jid, text, msg) {
     }
     updateSession(jid, { _pendingUpload: undefined });
     setStep(jid, 'upload_dokumen');
-    return sock.sendMessage(jid, { text: 'Berkas dihapus. Silakan kirim ulang dokumen yang benar, atau ketik SELESAI.' });
+    return sock.sendMessage(jid, { text: '🗑️ Berkas dihapus. Silakan kirim ulang dokumen yang benar, atau ketik *SELESAI*.' });
   }
 
   if (!pending) {
@@ -748,14 +810,14 @@ async function handlePilihJenisDokumen(sock, jid, text, msg) {
     if (msg?.message?.imageMessage || msg?.message?.documentMessage) {
       return handleUpload(sock, jid, msg);
     }
-    return sock.sendMessage(jid, { text: 'Berkas tidak ditemukan (kemungkinan sudah kedaluwarsa). Silakan kirim ulang dokumen tersebut.' });
+    return sock.sendMessage(jid, { text: '⚠️ Berkas tidak ditemukan (kemungkinan sudah kedaluwarsa). Silakan kirim ulang dokumen tersebut.' });
   }
 
   const remaining = session.persyaratan.filter((d) => !session.uploaded_docs.includes(d));
   const num = parseInt(text.trim(), 10);
   if (!num || num < 1 || num > remaining.length) {
     return sock.sendMessage(jid, {
-      text: `Balas dengan nomor 1-${remaining.length} sesuai daftar:\n${remaining.map((d, i) => `${i + 1}. ${d}`).join('\n')}\n\nAtau ketik BATAL KIRIM untuk menghapus berkas ini.`,
+      text: `📋 Balas dengan nomor 1-${remaining.length} sesuai daftar:\n${remaining.map((d, i) => `• ${i + 1}. ${d}`).join('\n')}\n\nAtau ketik *BATAL KIRIM* untuk menghapus berkas ini.`,
     });
   }
 
@@ -786,16 +848,16 @@ async function uploadDokumenBerlabel(sock, jid, jenisDokumen, filepath, mimetype
     const stillRemaining = session.persyaratan.filter((d) => !session.uploaded_docs.includes(d));
     if (stillRemaining.length) {
       await sock.sendMessage(jid, {
-        text: `Dokumen diterima: ${jenisDokumen}\nDokumen yang belum terkirim: ${stillRemaining.length} dokumen\n${stillRemaining.map((d, i) => `${i + 1}. ${d}`).join('\n')}\n\nSilakan kirim dokumen berikutnya, atau ketik MENU untuk menu utama.`,
+        text: `✅ Dokumen diterima: ${jenisDokumen}\nDokumen yang belum terkirim: ${stillRemaining.length} dokumen\n${stillRemaining.map((d, i) => `• ${i + 1}. ${d}`).join('\n')}\n\nSilakan kirim dokumen berikutnya, atau ketik *MENU* untuk menu utama.`,
       });
     } else {
       await sock.sendMessage(jid, {
-        text: `Dokumen diterima: ${jenisDokumen}\n\nSemua dokumen wajib terpenuhi.\nKetik SELESAI untuk mengirim pengajuan.\n\nKetik MENU untuk kembali ke menu utama.`,
+        text: `✅ Dokumen diterima: ${jenisDokumen}\n\nSemua dokumen sudah lengkap.\nKetik *SELESAI* untuk mengirim pengajuan ini.`,
       });
     }
   } catch (e) {
     console.error('[Bot] uploadDokumen gagal:', e?.message || e);
-    await sock.sendMessage(jid, { text: 'Gagal mengunggah dokumen. Silakan kirim ulang berkas ini beberapa saat lagi.' });
+    await sock.sendMessage(jid, { text: '⚠️ Gagal mengunggah dokumen. Silakan kirim ulang berkas ini beberapa saat lagi.' });
   } finally {
     // File tmp dibuang setelah percobaan (berhasil maupun gagal) — asli sudah tersimpan di backend.
     try { await unlink(filepath); } catch {}
@@ -805,7 +867,7 @@ async function uploadDokumenBerlabel(sock, jid, jenisDokumen, filepath, mimetype
 async function handleFinalize(sock, jid) {
   const session = getSession(jid);
   if (!session.pengajuan_id) {
-    return sock.sendMessage(jid, { text: 'Tidak ada pengajuan aktif. Ketik HALO untuk memulai pengajuan baru.' });
+    return sock.sendMessage(jid, { text: '⚠️ Tidak ada pengajuan aktif. Ketik *HALO* untuk memulai pengajuan baru.' });
   }
 
   // Keputusan lengkap/tidak ditentukan SERVER, bukan daftar dokumen di sesi lokal. Kalau bot
@@ -822,20 +884,20 @@ async function handleFinalize(sock, jid) {
           uploaded_docs: Array.isArray(res.dokumen_terkirim) ? res.dokumen_terkirim : session.uploaded_docs,
         });
         return sock.sendMessage(jid, {
-          text: `Belum dapat dikirim. Dokumen berikut belum diterima oleh sistem:\n${kurang.map((d, i) => `${i + 1}. ${d}`).join('\n')}\n\nKirim dokumen di atas, lalu ketik SELESAI kembali.\nKetik STATUS ${session.nomor_antrean} untuk memeriksa status.`,
+          text: `⚠️ Belum dapat dikirim. Dokumen berikut belum diterima oleh sistem:\n${kurang.map((d, i) => `• ${i + 1}. ${d}`).join('\n')}\n\nKirim dokumen di atas, lalu ketik *SELESAI* kembali.\nKetik *STATUS* ${session.nomor_antrean} untuk memeriksa status.`,
         });
       }
       console.error('[Bot] finalizeUpload ditolak backend:', res.error);
-      return sock.sendMessage(jid, { text: 'Maaf, gagal mengirim pengajuan. Silakan ketik SELESAI kembali beberapa saat lagi.' });
+      return sock.sendMessage(jid, { text: '⚠️ Maaf, gagal mengirim pengajuan. Silakan ketik *SELESAI* kembali beberapa saat lagi.' });
     }
 
     const lokasiDisplay = session.lokasi_nama ? `Lokasi: ${session.lokasi_nama} (Jemput Bola)` : `Kecamatan: ${session.kecamatan_nama}`;
     await sock.sendMessage(jid, {
-      text: `Pengajuan ${session.nomor_antrean} berhasil dikirim.\n\nNomor Antrean: ${session.nomor_antrean}\n${lokasiDisplay}\nLayanan: ${session.kategori_nama} - ${session.sub_layanan_nama}\nNIK: ${session.nik}\nStatus: MENUNGGU VERIFIKASI\n\nPetugas akan memverifikasi dokumen Anda. Anda akan menerima notifikasi apabila terdapat pembaruan.\n\nKetik STATUS ${session.nomor_antrean} untuk memeriksa status kapan saja.\nKetik MENU untuk menu utama.`,
+      text: `🎉 Pengajuan ${session.nomor_antrean} berhasil dikirim.\n\nNomor Antrean: ${session.nomor_antrean}\n${lokasiDisplay}\nLayanan: ${session.kategori_nama} - ${session.sub_layanan_nama}\nNIK: ${session.nik}\nStatus: MENUNGGU VERIFIKASI\n\nPetugas akan memverifikasi dokumen Anda. Anda akan menerima notifikasi apabila terdapat pembaruan.\n\nKetik *STATUS* ${session.nomor_antrean} untuk memeriksa status kapan saja.\nKetik *MENU* untuk menu utama.`,
     });
     resetSession(jid);
   } catch (e) {
-    await sock.sendMessage(jid, { text: 'Gagal menyelesaikan pengajuan. Silakan coba kembali.' });
+    await sock.sendMessage(jid, { text: '⚠️ Gagal menyelesaikan pengajuan. Silakan coba kembali.' });
   }
 }
 
@@ -849,63 +911,53 @@ async function sendStatus(sock, jid, nomor) {
       // (proxy 502 → invalid_response) BUKAN berarti tiket tidak ada.
       const pesanError = String(res.error);
       if (/tidak sesuai/i.test(pesanError)) {
-        return sock.sendMessage(jid, { text: 'Nomor WhatsApp tidak sesuai dengan pemohon. Hanya nomor pembuat pengajuan yang dapat memeriksa status ini.' });
+        return sock.sendMessage(jid, { text: '⛔ Nomor WhatsApp tidak sesuai dengan pemohon. Hanya nomor pembuat pengajuan yang dapat memeriksa status ini.' });
       }
       if (pesanError === 'invalid_response') {
-        return sock.sendMessage(jid, { text: 'Sistem sedang sibuk. Silakan coba beberapa saat lagi.' });
+        return sock.sendMessage(jid, { text: '⏳ Sistem sedang sibuk. Silakan coba beberapa saat lagi.' });
       }
-      return sock.sendMessage(jid, { text: `Pengajuan ${nomor} tidak ditemukan.` });
+      return sock.sendMessage(jid, { text: `❌ Pengajuan ${nomor} tidak ditemukan.` });
     }
-    const statusEmoji = {
-      DIAJUKAN: '📋',
-      MENUNGGU_VERIFIKASI: '⏳',
-      VALID: '✅',
-      INVALID: '❌',
-      DIPROSES: '🔄',
-      SELESAI: '🎉',
-      DIAMBIL: '📦',
-      CANCELED: '🚫',
-      EXPIRED: '⌛',
-    }[res.status] || '📋';
+    const statusEmoji = STATUS_EMOJI[res.status] || '📋';
     let msg = `${statusEmoji} Pengajuan ${res.nomor_antrean}\nStatus: ${res.status}`;
     if (res.kategori_nama && res.sub_layanan_nama) {
-      msg += `\nLayanan: ${res.kategori_nama} - ${res.sub_layanan_nama}`;
+      msg += `\n📋 Layanan: ${res.kategori_nama} - ${res.sub_layanan_nama}`;
     }
     if (res.lokasi_nama) {
-      msg += `\nLokasi: ${res.lokasi_nama} (Jemput Bola)`;
+      msg += `\n📍 Lokasi: ${res.lokasi_nama} (Jemput Bola)`;
     } else if (res.kecamatan_nama) {
-      msg += `\nKecamatan: ${res.kecamatan_nama}`;
+      msg += `\n📍 Kecamatan: ${res.kecamatan_nama}`;
     }
-    if (res.catatan_petugas) msg += `\nCatatan: ${res.catatan_petugas}`;
+    if (res.catatan_petugas) msg += `\n📝 Catatan: ${res.catatan_petugas}`;
     if (res.estimasi_selesai && res.status === 'DIPROSES') {
-      msg += `\nPerkiraan selesai: ${res.estimasi_selesai.slice(11, 16)} WIB`;
+      msg += `\n⏰ Perkiraan selesai: ${res.estimasi_selesai.slice(11, 16)} WIB`;
     }
 
     // Posisi & estimasi hanya relevan untuk tiket di antrean hari yang sama.
     if (OPEN_STATUSES.includes(res.status)) {
-      msg += `\n\nPosisi antrean: ${res.posisi_antrean} dari ${res.total_antrean_aktif} antrean aktif`;
+      msg += `\n\n🔢 Posisi antrean: ${res.posisi_antrean} dari ${res.total_antrean_aktif} antrean aktif`;
       if (res.estimasi_tunggu_menit > 0) {
-        msg += `\nPerkiraan tunggu: ± ${res.estimasi_tunggu_menit} menit`;
+        msg += `\n⏰ Perkiraan tunggu: ± ${res.estimasi_tunggu_menit} menit`;
       }
     }
 
     if (res.status === 'INVALID') {
-      msg += `\n\nDokumen ditolak. Ketik ULANG ${res.nomor_antrean} untuk mengunggah ulang dokumen.`;
+      msg += `\n\n❌ Dokumen ditolak. Ketik *ULANG* ${res.nomor_antrean} untuk mengunggah ulang dokumen.`;
     }
     if (res.status === 'DIAJUKAN') {
-      msg += `\n\nPengajuan belum selesai (dokumen belum lengkap). Ketik LANJUT ${res.nomor_antrean} untuk melanjutkan unggahan dokumen.`;
+      msg += `\n\n⏳ Pengajuan belum selesai (dokumen belum lengkap). Ketik *LANJUT* ${res.nomor_antrean} untuk melanjutkan unggahan dokumen.`;
     }
     if (res.status === 'EXPIRED') {
-      msg += `\n\nPengajuan ditutup otomatis karena tidak dilanjutkan. Ketik HALO untuk membuat pengajuan baru.`;
+      msg += `\n\n⌛ Pengajuan ditutup otomatis karena tidak dilanjutkan. Ketik *HALO* untuk membuat pengajuan baru.`;
     }
     if (res.status === 'DIAMBIL') {
-      msg += `\n\nDokumen sudah diserahkan. Pengajuan telah selesai sepenuhnya.`;
+      msg += `\n\n📦 Dokumen sudah diserahkan. Pengajuan telah selesai sepenuhnya.`;
     }
 
     await sock.sendMessage(jid, { text: msg });
   } catch (e) {
     console.error('[Bot] STATUS gagal:', e);
-    await sock.sendMessage(jid, { text: 'Gagal memeriksa status. Pastikan nomor antrean benar.' });
+    await sock.sendMessage(jid, { text: '⚠️ Gagal memeriksa status. Pastikan nomor antrean benar.' });
   }
 }
 
@@ -913,16 +965,16 @@ async function sendStatus(sock, jid, nomor) {
 async function handleSyaratStart(sock, jid) {
   resetSession(jid);
   setStep(jid, 'browse_syarat_kategori');
-  const list = KATEGORI_LIST.map((k, i) => `${String(i + 1).padStart(2, '0')}. ${k.nama}`).join('\n');
+  const list = KATEGORI_LIST.map((k, i) => `📁 ${String(i + 1).padStart(2, '0')}. ${k.nama}`).join('\n');
   await sock.sendMessage(jid, {
-    text: `Persyaratan Layanan Adminduk\n\nPilih kategori:\n${list}\n\nKetik nomor kategori. Ketik MENU untuk menu utama.`,
+    text: `📄 Persyaratan Layanan Adminduk\n\n📋 Pilih kategori:\n${list}\n\nKetik nomor kategori. Ketik *MENU* untuk menu utama.`,
   });
 }
 
 async function handleBrowseSyaratKategori(sock, jid, text) {
   const num = parseInt(text.trim());
   if (!num || num < 1 || num > KATEGORI_LIST.length) {
-    return sock.sendMessage(jid, { text: `Pilih nomor 1-${KATEGORI_LIST.length}. Atau ketik KEMBALI atau MENU untuk kembali.` });
+    return sock.sendMessage(jid, { text: `📋 Pilih nomor 1-${KATEGORI_LIST.length}. Atau ketik *KEMBALI* atau *MENU* untuk kembali.` });
   }
   const kat = KATEGORI_LIST[num - 1];
 
@@ -930,15 +982,15 @@ async function handleBrowseSyaratKategori(sock, jid, text) {
     const res = await getLayanan();
     const subs = res.sub.filter((s) => s.kategori_id === kat.id);
     if (!subs.length) {
-      return sock.sendMessage(jid, { text: 'Tidak ada sub-layanan untuk kategori ini.' });
+      return sock.sendMessage(jid, { text: '📋 Tidak ada sub-layanan untuk kategori ini.' });
     }
     updateSession(jid, { _browseSubs: subs, _browseKat: kat.nama });
     setStep(jid, 'browse_syarat_sub');
 
-    const list = subs.map((s, i) => `${i + 1}. ${s.nama}`).join('\n');
-    await sock.sendMessage(jid, { text: `${kat.nama}\n\nPilih jenis layanan:\n${list}\n\nKetik nomor layanan. Ketik KEMBALI untuk mengganti kategori. Ketik MENU untuk menu utama.` });
+    const list = subs.map((s, i) => `📌 ${i + 1}. ${s.nama}`).join('\n');
+    await sock.sendMessage(jid, { text: `📋 ${kat.nama}\n\nPilih jenis layanan:\n${list}\n\nKetik nomor layanan. Ketik *KEMBALI* untuk mengganti kategori. Ketik *MENU* untuk menu utama.` });
   } catch {
-    return sock.sendMessage(jid, { text: 'Data layanan tidak dapat dimuat. Silakan coba kembali beberapa saat lagi.' });
+    return sock.sendMessage(jid, { text: '⚠️ Data layanan tidak dapat dimuat. Silakan coba kembali beberapa saat lagi.' });
   }
 }
 
@@ -951,20 +1003,20 @@ async function handleBrowseSyaratSub(sock, jid, text) {
   }
   const num = parseInt(text.trim());
   if (!num || num < 1 || num > subs.length) {
-    return sock.sendMessage(jid, { text: `Pilih nomor 1-${subs.length}. Atau ketik KEMBALI atau MENU untuk kembali.` });
+    return sock.sendMessage(jid, { text: `📋 Pilih nomor 1-${subs.length}. Atau ketik *KEMBALI* atau *MENU* untuk kembali.` });
   }
   const sub = subs[num - 1];
   const persyaratan = parsePersyaratan(sub.persyaratan_json);
-  const docList = persyaratan.map((d, i) => `${i + 1}. ${d}`).join('\n');
+  const docList = persyaratan.map((d, i) => `• ${i + 1}. ${d}`).join('\n');
 
-  const msg = `=== Informasi Persyaratan ===\n\nKategori: ${session._browseKat}\nLayanan: ${sub.nama}\n\nDokumen wajib:\n${docList}\n${sub.formulir ? `\nFormulir: ${sub.formulir}\n` : ''}Perkiraan proses: ${sub.estimasi_menit} menit\n\nKetik SYARAT untuk melihat layanan lain. Ketik HALO untuk memulai pengajuan.`;
+  const msg = `📄 Informasi Persyaratan\n\nKategori: ${session._browseKat}\nLayanan: ${sub.nama}\n\nDokumen wajib:\n${docList}\n${sub.formulir ? `\nFormulir: ${sub.formulir}\n` : ''}Perkiraan proses: ${sub.estimasi_menit} menit\n\nKetik *SYARAT* untuk melihat layanan lain. Ketik *HALO* untuk memulai pengajuan.`;
   resetSession(jid);
   await sock.sendMessage(jid, { text: msg });
 }
 
 async function sendInfoTbdk(sock, jid) {
   const info = INFO_TPDK;
-  const kecList = KECAMATAN_LIST.map((k) => `• ${k.nama}`).join('\n');
+  const kecList = KECAMATAN_LIST.map((k) => `• 🏢 ${k.nama}`).join('\n');
 
   let jemputBolaSection = '';
   try {
@@ -977,13 +1029,13 @@ async function sendInfoTbdk(sock, jid) {
         const ket = l.keterangan ? `\n   Catatan: ${l.keterangan}` : '';
         return `• *${l.nama}*\n   Lokasi: ${l.alamat}${l.kecamatan_nama ? ` (Kec. ${l.kecamatan_nama})` : ''}${tglJam}${ket}`;
       }).join('\n\n');
-      jemputBolaSection = `\n\nJadwal Perekaman Jemput Bola atau Keliling Aktif:\n${items}`;
+      jemputBolaSection = `\n\n🚐 Jadwal Perekaman Jemput Bola atau Keliling Aktif:\n${items}`;
     }
   } catch {
     // Fail soft if backend is temporarily unreachable
   }
 
-  const msg = `=== Info Lokasi & Jam Layanan ===\n\n${info.pusat.nama}\n${info.pusat.alamat}\nTelp: ${info.pusat.telepon}\n\n${info.mpp.nama}\n${info.mpp.alamat}\nTelp/WA: ${info.mpp.telepon}\n\nTPDK tersedia di 4 kantor kecamatan:\n${kecList}${jemputBolaSection}\n\nJam layanan:\n${info.jamPelayanan.map((j) => `• ${j}`).join('\n')}\n\n${info.catatan.join('\n')}\n\nAplikasi resmi: ${APLIKASI_RESMI.nama}\nKeterangan: ${APLIKASI_RESMI.keterangan}\n\nKetik HALO untuk memulai pengajuan atau SYARAT untuk melihat persyaratan.`;
+  const msg = `🏛️ Info Lokasi & Jam Layanan\n\n🏢 ${info.pusat.nama}\n${info.pusat.alamat}\nTelp: ${info.pusat.telepon}\n\n${info.mpp.nama}\n${info.mpp.alamat}\nTelp/WA: ${info.mpp.telepon}\n\nTPDK tersedia di 4 kantor kecamatan:\n${kecList}${jemputBolaSection}\n\nJam layanan:\n${info.jamPelayanan.map((j) => `• ${j}`).join('\n')}\n\n${info.catatan.join('\n')}\n\nAplikasi resmi: ${APLIKASI_RESMI.nama}\nKeterangan: ${APLIKASI_RESMI.keterangan}\n\nKetik *HALO* untuk memulai pengajuan atau *SYARAT* untuk melihat persyaratan.`;
   await sock.sendMessage(jid, { text: msg });
 }
 
@@ -991,16 +1043,16 @@ async function handleCancel(sock, jid, nomor) {
   try {
     const res = await cancelPengajuan(nomor, resolveWargaNo(jid));
     if (res.error) {
-      return sock.sendMessage(jid, { text: `Pengajuan ${nomor} tidak ditemukan atau sudah diproses (hanya status DIAJUKAN yang dapat dibatalkan).` });
+      return sock.sendMessage(jid, { text: `❌ Pengajuan ${nomor} tidak ditemukan atau sudah diproses (hanya status DIAJUKAN yang dapat dibatalkan).` });
     }
     const session = getSession(jid);
     if (session.pengajuan_id && session.nomor_antrean === nomor) {
       resetSession(jid);
     }
-    await sock.sendMessage(jid, { text: `Pengajuan ${nomor} berhasil dibatalkan.\n\nKetik HALO untuk membuat pengajuan baru.` });
+    await sock.sendMessage(jid, { text: `🚫 Pengajuan ${nomor} berhasil dibatalkan.\n\nKetik *HALO* untuk membuat pengajuan baru.` });
   } catch (e) {
     console.error('[Bot] BATAL gagal:', e);
-    await sock.sendMessage(jid, { text: 'Gagal membatalkan pengajuan. Pastikan nomor antrean benar.' });
+    await sock.sendMessage(jid, { text: '⚠️ Gagal membatalkan pengajuan. Pastikan nomor antrean benar.' });
   }
 }
 
@@ -1008,7 +1060,7 @@ async function handleReopen(sock, jid, nomor) {
   try {
     const res = await reopenPengajuan(nomor, resolveWargaNo(jid));
     if (res.error) {
-      return sock.sendMessage(jid, { text: `Pengajuan ${nomor} tidak ditemukan atau tidak dapat diajukan ulang.` });
+      return sock.sendMessage(jid, { text: `❌ Pengajuan ${nomor} tidak ditemukan atau tidak dapat diajukan ulang.` });
     }
 
     resetSession(jid);
@@ -1033,14 +1085,14 @@ async function handleReopen(sock, jid, nomor) {
 
     const alasan = res.catatan_penolakan ? `\nAlasan penolakan petugas: ${res.catatan_penolakan}\n` : '';
     const daftar = kurang.length
-      ? `Dokumen yang perlu dikirim ulang:\n${kurang.map((d, i) => `${i + 1}. ${d}`).join('\n')}\n\nDokumen yang sudah diterima sebelumnya tetap tersimpan, sehingga tidak perlu dikirim ulang.`
-      : 'Semua dokumen sudah diterima. Ketik SELESAI untuk mengirim ulang pengajuan.';
+      ? `Dokumen yang perlu dikirim ulang:\n${kurang.map((d, i) => `• ${i + 1}. ${d}`).join('\n')}\n\nDokumen yang sudah diterima sebelumnya tetap tersimpan, sehingga tidak perlu dikirim ulang.`
+      : 'Semua dokumen sudah diterima. Ketik *SELESAI* untuk mengirim ulang pengajuan.';
     await sock.sendMessage(jid, {
-      text: `Pengajuan ${res.nomor_antrean} dibuka ulang.${alasan}\n${daftar}\n\nKirim dokumen (foto atau PDF), lalu ketik SELESAI.`,
+      text: `🔁 Pengajuan ${res.nomor_antrean} dibuka ulang.${alasan}\n${daftar}\n\nKirim dokumen (foto atau PDF), lalu ketik *SELESAI*.`,
     });
   } catch (e) {
     console.error('[Bot] ULANG gagal:', e);
-    await sock.sendMessage(jid, { text: 'Gagal membuka ulang pengajuan. Pastikan nomor antrean benar dan statusnya INVALID.' });
+    await sock.sendMessage(jid, { text: '⚠️ Gagal membuka ulang pengajuan. Pastikan nomor antrean benar dan statusnya INVALID.' });
   }
 }
 
@@ -1051,7 +1103,7 @@ async function handleLanjut(sock, jid, nomor) {
     const res = await resumePengajuan(nomor, resolveWargaNo(jid));
     if (res.error) {
       console.error('[Bot] resumePengajuan ditolak backend:', res.error);
-      return sock.sendMessage(jid, { text: `Maaf, tidak dapat melanjutkan ${nomor} saat ini. Silakan coba beberapa saat lagi.` });
+      return sock.sendMessage(jid, { text: `⚠️ Maaf, tidak dapat melanjutkan ${nomor} saat ini. Silakan coba beberapa saat lagi.` });
     }
 
     resetSession(jid);
@@ -1074,15 +1126,15 @@ async function handleLanjut(sock, jid, nomor) {
 
     const alasan = res.catatan_petugas ? `\nCatatan petugas: ${res.catatan_petugas}\n` : '';
     const daftar = kurang.length
-      ? `Dokumen yang belum diterima:\n${kurang.map((d, i) => `${i + 1}. ${d}`).join('\n')}`
+      ? `Dokumen yang belum diterima:\n${kurang.map((d, i) => `• ${i + 1}. ${d}`).join('\n')}`
       : 'Semua dokumen sudah diterima.';
 
     await sock.sendMessage(jid, {
-      text: `Melanjutkan pengajuan ${res.nomor_antrean}.\nLayanan: ${res.kategori_nama} - ${res.sub_layanan_nama}\nKecamatan: ${res.kecamatan_nama}${alasan}\n${daftar}\n\nKirim dokumen (foto atau PDF), lalu ketik SELESAI.`,
+      text: `▶️ Melanjutkan pengajuan ${res.nomor_antrean}.\nLayanan: ${res.kategori_nama} - ${res.sub_layanan_nama}\nKecamatan: ${res.kecamatan_nama}${alasan}\n${daftar}\n\nKirim dokumen (foto atau PDF), lalu ketik *SELESAI*.`,
     });
   } catch (e) {
     console.error('[Bot] LANJUT gagal:', e);
-    await sock.sendMessage(jid, { text: 'Gagal melanjutkan pengajuan. Pastikan nomor antrean benar.' });
+    await sock.sendMessage(jid, { text: '⚠️ Gagal melanjutkan pengajuan. Pastikan nomor antrean benar.' });
   }
 }
 
@@ -1094,13 +1146,13 @@ async function sendActiveAntrean(sock, jid) {
     if (res && res.error) {
       // Gagal non-JSON / backend error jangan dibalas "belum ada pengajuan" — itu info salah.
       return sock.sendMessage(jid, {
-        text: 'Gagal mengambil daftar pengajuan. Silakan coba beberapa saat lagi.\n\nUntuk satu pengajuan, ketik: STATUS [nomor antrean], contoh: STATUS MPP-001',
+        text: '⚠️ Gagal mengambil daftar pengajuan. Silakan coba beberapa saat lagi.\n\nUntuk satu pengajuan, ketik: *STATUS* [nomor antrean], contoh: *STATUS* MPP-001',
       });
     }
     const rows = Array.isArray(res.data) ? res.data : [];
     if (!rows.length) {
       return sock.sendMessage(jid, {
-        text: 'Belum ada pengajuan atas nomor ini.\n\nKetik HALO untuk memulai pengajuan baru, atau SYARAT untuk melihat persyaratan layanan.',
+        text: '📭 Belum ada pengajuan atas nomor ini.\n\nKetik *HALO* untuk memulai pengajuan baru, atau *SYARAT* untuk melihat persyaratan layanan.',
       });
     }
 
@@ -1117,7 +1169,7 @@ async function sendActiveAntrean(sock, jid) {
     };
 
     const baris = rows.map((r) => {
-      let baris1 = `• ${r.nomor_antrean} - ${r.status} (${label[r.status] || 'status tidak dikenal'})`;
+      let baris1 = `• ${STATUS_EMOJI[r.status] || '📋'} ${r.nomor_antrean} - ${r.status} (${label[r.status] || 'status tidak dikenal'})`;
       const locDisplay = r.lokasi_nama ? `${r.lokasi_nama} (Jemput Bola)` : r.kecamatan_nama;
       baris1 += `\n  ${r.kategori_nama} - ${r.sub_nama} (${locDisplay})`;
       if (r.status === 'DIAJUKAN') baris1 += `\n  - ketik LANJUT ${r.nomor_antrean} untuk melanjutkan`;
@@ -1127,12 +1179,12 @@ async function sendActiveAntrean(sock, jid) {
     }).join('\n\n');
 
     await sock.sendMessage(jid, {
-      text: `Pengajuan atas nomor ini (${rows.length}):\n\n${baris}\n\nKetik STATUS [nomor] untuk rincian satu pengajuan.\nKetik HALO untuk pengajuan baru.`,
+      text: `📋 Pengajuan atas nomor ini (${rows.length}):\n\n${baris}\n\nKetik *STATUS* [nomor] untuk rincian satu pengajuan.\nKetik *HALO* untuk pengajuan baru.`,
     });
   } catch (e) {
     console.error('[Bot] ANTREAN gagal:', e);
     await sock.sendMessage(jid, {
-      text: 'Gagal mengambil daftar pengajuan. Silakan coba beberapa saat lagi.\n\nUntuk satu pengajuan, ketik: STATUS [nomor antrean], contoh: STATUS MPP-001',
+      text: '⚠️ Gagal mengambil daftar pengajuan. Silakan coba beberapa saat lagi.\n\nUntuk satu pengajuan, ketik: *STATUS* [nomor antrean], contoh: *STATUS* MPP-001',
     });
   }
 }
@@ -1148,7 +1200,7 @@ async function handleRatingResume(sock, jid, rating) {
     );
     if (!tiket) {
       return sock.sendMessage(jid, {
-        text: 'Tidak ada pengajuan yang dapat dinilai saat ini. Penilaian tersedia setelah pengajuan Anda berstatus SELESAI.\n\nKetik MENU untuk menu utama.',
+        text: '⭐ Tidak ada pengajuan yang dapat dinilai saat ini. Penilaian tersedia setelah pengajuan Anda berstatus SELESAI.\n\nKetik *MENU* untuk menu utama.',
       });
     }
     updateSession(jid, { awaiting_rating: tiket.id, nomor_antrean: tiket.nomor_antrean });
@@ -1156,14 +1208,14 @@ async function handleRatingResume(sock, jid, rating) {
     return handleRating(sock, jid, rating);
   } catch (e) {
     console.error('[Bot] resume rating gagal:', e?.message || e);
-    return sock.sendMessage(jid, { text: 'Gagal memuat pengajuan. Silakan coba beberapa saat lagi.' });
+    return sock.sendMessage(jid, { text: '⚠️ Gagal memuat pengajuan. Silakan coba beberapa saat lagi.' });
   }
 }
 
 async function handleRating(sock, jid, rating) {
   const session = getSession(jid);
   if (!session.awaiting_rating) {
-    return sock.sendMessage(jid, { text: 'Tidak ada pengajuan yang dapat dinilai.' });
+    return sock.sendMessage(jid, { text: '⭐ Tidak ada pengajuan yang dapat dinilai.' });
   }
   try {
     const res = await submitRating(session.awaiting_rating, rating, null, resolveWargaNo(jid));
@@ -1173,14 +1225,14 @@ async function handleRating(sock, jid, rating) {
       console.error('[Bot] submitRating ditolak backend:', res.error);
       const detail = res.error === 'invalid_response' ? null : res.error;
       return sock.sendMessage(jid, {
-        text: detail ? `Penilaian tidak diterima: ${detail}.` : 'Gagal mengirim penilaian. Silakan coba kembali beberapa saat lagi.',
+        text: detail ? `⚠️ Penilaian tidak diterima: ${detail}.` : 'Gagal mengirim penilaian. Silakan coba kembali beberapa saat lagi.',
       });
     }
-    await sock.sendMessage(jid, { text: `Terima kasih atas penilaian Anda (${rating}/5). Masukan tersebut kami gunakan untuk meningkatkan layanan.` });
+    await sock.sendMessage(jid, { text: `🙏 Terima kasih atas penilaian Anda (${rating}/5). Masukan tersebut kami gunakan untuk meningkatkan layanan.` });
     resetSession(jid);
   } catch (e) {
     console.error('[Bot] handleRating gagal:', e);
-    await sock.sendMessage(jid, { text: 'Gagal mengirim penilaian. Silakan coba kembali beberapa saat lagi.' });
+    await sock.sendMessage(jid, { text: '⚠️ Gagal mengirim penilaian. Silakan coba kembali beberapa saat lagi.' });
   }
 }
 
@@ -1202,6 +1254,6 @@ export async function promptRating(sock, jid, pengajuanId, nomorAntrean) {
   updateSession(jid, { awaiting_rating: pengajuanId, nomor_antrean: nomorAntrean });
   setStep(jid, 'await_rating');
   await sock.sendMessage(jid, {
-    text: `Pengajuan ${nomorAntrean} sudah selesai.\n\nSeberapa puas Anda terhadap layanan ini? Balas dengan angka 1-5 (1 = kurang, 5 = sangat puas).`,
+    text: `⭐ Pengajuan ${nomorAntrean} sudah selesai.\n\nSeberapa puas Anda terhadap layanan ini? Balas dengan angka 1-5 (1 = kurang, 5 = sangat puas).`,
   });
 }

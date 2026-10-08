@@ -34,6 +34,9 @@ const SESSION_DIR = process.env.BOT_SESSION_DIR || './auth';
 // Nomor fallback bila dashboard belum mengisi penerima (kompatibilitas .env lama).
 const SUPERADMIN_WA = process.env.SUPERADMIN_WA || null; // e.g. 6281234567890
 const STALE_TICKET_HOURS = Number(process.env.STALE_TICKET_HOURS || 72);
+// Jarak peringatan sebelum ditutup. Harus lebih pendek dari SELISIH antar-jalankan
+// housekeeping (6 jam), kalau tidak ada tiket yang terlewat tanpa peringatan.
+const STALE_WARN_HOURS = Number(process.env.STALE_WARN_HOURS || 12);
 const logger = pino({ level: 'silent' });
 
 // Pemeriksaan wajib sebelum bot dihubungkan.
@@ -396,9 +399,12 @@ function startHousekeeping() {
 
   const run = async () => {
     try {
-      const res = await expireStaleTickets(STALE_TICKET_HOURS);
+      const res = await expireStaleTickets(STALE_TICKET_HOURS, STALE_WARN_HOURS);
       if (res && res.closed) {
         console.log(`[Bot] Housekeeping: ${res.closed} tiket telantar ditutup (${(res.nomor || []).join(', ')})`);
+      }
+      if (res && res.warned) {
+        console.log(`[Bot] Housekeeping: ${res.warned} tiket hampir telantar diperingatkan (${(res.nomor_diperingatkan || []).join(', ')})`);
       }
     } catch (e) {
       console.error('[Bot] Housekeeping tiket gagal:', e.message);

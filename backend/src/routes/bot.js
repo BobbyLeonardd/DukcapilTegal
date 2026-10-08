@@ -8,6 +8,7 @@ import {
   generateAntreanNumber,
   addRiwayat,
   expireStalePengajuan,
+  warnStalePengajuan,
   OPEN_STATUSES,
 } from '../services/pengajuanService.js';
 import { getPendingNotifications, markNotificationSent, markNotificationAttempt, claimNotifications } from '../services/waNotify.js';
@@ -558,8 +559,17 @@ router.get('/pengajuan/:nomor/resume', (req, res) => {
 // Housekeeping: tutup tiket DIAJUKAN yang telantar supaya tidak mengunci warga dari pengajuan baru.
 router.post('/maintenance/expire', (req, res) => {
   const jam = Number.parseInt(req.body?.max_age_hours, 10);
-  const closed = expireStalePengajuan(Number.isInteger(jam) && jam > 0 ? jam : 72);
-  res.json({ closed: closed.length, nomor: closed.map((r) => r.nomor_antrean) });
+  const batas = Number.isInteger(jam) && jam > 0 ? jam : 72;
+  const sebelum = Number.parseInt(req.body?.warn_before_hours, 10);
+  // Peringatkan dulu, baru tutup: warga masih sempat melanjutkan sebelum tiketnya hangus.
+  const diperingatkan = warnStalePengajuan(batas, Number.isInteger(sebelum) && sebelum > 0 ? sebelum : 12);
+  const closed = expireStalePengajuan(batas);
+  res.json({
+    closed: closed.length,
+    nomor: closed.map((r) => r.nomor_antrean),
+    warned: diperingatkan.length,
+    nomor_diperingatkan: diperingatkan.map((r) => r.nomor_antrean),
+  });
 });
 
 // Cancel pengajuan by warga (only DIAJUKAN status, before finalize)

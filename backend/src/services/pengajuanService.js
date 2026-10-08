@@ -1,4 +1,5 @@
 import { getDb } from '../db/index.js';
+import { queueNotification } from './waNotify.js';
 
 export function generateAntreanNumber(kecamatanId, lokasiId = null) {
   const db = getDb();
@@ -97,5 +98,43 @@ export function expireStalePengajuan(maxAgeHours = 48) {
     }
   });
   close(rows);
+  return rows;
+}
+
+// Peringatkan warga SEBELUM tiketnya ditutup otomatis.
+//
+// Tanpa ini tiket bisa hangus dalam senyap: status EXPIRED tidak pernah menghasilkan notifikasi,
+// jadi warga hanya tahu kalau dia sendiri mengetik STATUS/ANTREAN. Tiket telantar biasanya berarti
+// warga lupa melanjutkan unggahan, bukan sengaja membatalkan.
+//
+// Sasaran: created_at lebih tua dari (maxAgeHours - warnBeforeHours) TETAPI belum lewat maxAgeHours.
+// Tiket yang sudah lewat ambang ditangani expireStalePengajuan(), bukan diperingatkan basi.
+// Dengan housekeeping tiap 6 jam dan jendela 12 jam, tidak ada tiket yang terlewat.
+// Idempoten: baris notifikasi terakhir dipakai sebagai penanda (meta.kind), jadi satu tiket
+// diperingatkan sekali walau housekeeping berjalan berkali-kali.
+export function warnStalePengajuan(maxAgeHours = 72, warnBeforeHours = 12) {
+  const db = getDb();
+  const sisaJam = Math.max(1, Number(warnBeforeHours) || 12);
+  const batasJam = Math.max(1, (Number(maxAgeHours) || 72) - sisaJam);
+  const rows = db.prepare(
+    `SELECT p.id, p.nomor_antrean FROM pengajuan p
+     WHERE p.status = 'DIAJUKAN'
+       AND p.created_at <= datetime('now', '+7 hours', ?)
+       AND p.created_at > datetime('now', '+7 hours', ?)
+       AND NOT EXISTS (
+         SELECT 1 FROM riwayat_status rs
+         WHERE rs.pengajuan_id = p.id AND rs.meta LIKE '%"kind":"expiry_warning"%'
+       )`
+  ).all(`-${batasJam} hours`, `-${Number(maxAgeHours) || 72} hours`);
+
+  for (const t of rows) {
+    queueNotification(
+      t.id,
+      `⚠️ Pengajuan *${t.nomor_antrean}* belum selesai — dokumennya belum lengkap.\n`
+        + `Sisa waktu ± ${sisaJam} jam sebelum ditutup otomatis.\n`
+        + `Ketik *LANJUT* ${t.nomor_antrean} untuk melanjutkan pengunggahan.`,
+      { kind: 'expiry_warning' }
+    );
+  }
   return rows;
 }

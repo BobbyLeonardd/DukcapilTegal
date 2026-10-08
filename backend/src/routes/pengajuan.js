@@ -268,8 +268,8 @@ router.patch('/:id/verifikasi', authMiddleware, (req, res) => {
   const newStatus = valid ? 'VALID' : 'INVALID';
 
   const msg = valid
-    ? `Pengajuan ${pengajuan.nomor_antrean}: dokumen dinyatakan sah (VALID). Menunggu petugas memproses pengajuan Anda.`
-    : `Pengajuan ${pengajuan.nomor_antrean}: dokumen ditolak. Alasan: ${catatanTeks || 'Dokumen tidak sesuai'}. Ketik ULANG ${pengajuan.nomor_antrean} untuk mengunggah dokumen pengganti.`;
+    ? `✅ Pengajuan ${pengajuan.nomor_antrean}: dokumen dinyatakan sah (VALID). Menunggu petugas memproses pengajuan Anda.`
+    : `❌ Pengajuan ${pengajuan.nomor_antrean}: dokumen ditolak. Alasan: ${catatanTeks || 'Dokumen tidak sesuai'}. Ketik *ULANG* ${pengajuan.nomor_antrean} untuk mengunggah dokumen pengganti.`;
 
   // Status + riwayat + notifikasi dalam satu transaksi: kalau penulisan notifikasi gagal, status
   // tidak terlanjur berpindah (retry tidak kena guard transisi 409 dengan notifikasi hilang).
@@ -314,7 +314,7 @@ router.patch('/:id/proses', authMiddleware, requireKecamatanScope, (req, res) =>
     estimasiSelesai = markDiproses(req.params.id, catatanTeks, req.user.id, sub?.estimasi_menit);
     queueNotification(
       req.params.id,
-      `Pengajuan ${pengajuan.nomor_antrean}: sedang DIPROSES di ${lokasiProses}.` +
+      `🔄 Pengajuan ${pengajuan.nomor_antrean}: sedang DIPROSES di ${lokasiProses}.` +
         (estimasiSelesai ? ` Perkiraan selesai: ${estimasiSelesai.slice(11, 16)} WIB.` : '') +
         ' Kami akan menginformasikan kembali apabila dokumen sudah siap diambil.'
     );
@@ -355,9 +355,9 @@ router.patch('/:id/selesai', authMiddleware, requireKecamatanScope, (req, res) =
   let msg;
   const WAJIB_HADIR_IDS = [1, 3, 13];
   if (WAJIB_HADIR_IDS.includes(pengajuan.sub_layanan_id)) {
-    msg = `Pengajuan ${pengajuan.nomor_antrean}: tiket terverifikasi dan selesai dijadwalkan (Status: SELESAI). Silakan datang ke ${tempatAmbil} untuk sesi pengambilan foto atau biometrik langsung dengan membawa berkas asli.`;
+    msg = `🎉 Pengajuan ${pengajuan.nomor_antrean}: tiket terverifikasi dan selesai dijadwalkan (Status: SELESAI). Silakan datang ke ${tempatAmbil} untuk sesi pengambilan foto atau biometrik langsung dengan membawa berkas asli.`;
   } else {
-    msg = `Pengajuan ${pengajuan.nomor_antrean}: dokumen telah selesai dicetak (Status: SELESAI). Silakan mengambil dokumen fisik di ${tempatAmbil}. Mohon membawa dan menyerahkan dokumen persyaratan asli saat serah terima.`;
+    msg = `🎉 Pengajuan ${pengajuan.nomor_antrean}: dokumen telah selesai dicetak (Status: SELESAI). Silakan mengambil dokumen fisik di ${tempatAmbil}. Mohon membawa dan menyerahkan dokumen persyaratan asli saat serah terima.`;
   }
   // prompt_rating dikirim sebagai flag terstruktur (bukan teks) supaya bot tidak perlu
   // mencocokkan isi pesan untuk tahu kapan harus meminta rating.
@@ -408,7 +408,7 @@ router.patch('/:id/batalkan', authMiddleware, requireKecamatanScope, (req, res) 
     updatePengajuanStatus(req.params.id, 'CANCELED', catatan, req.user.id);
     queueNotification(
       req.params.id,
-      `Pengajuan ${pengajuan.nomor_antrean}: dibatalkan (${catatan}). Ketik BANTUAN untuk membuat pengajuan baru.`
+      `🚫 Pengajuan ${pengajuan.nomor_antrean}: dibatalkan (${catatan}). Ketik *BANTUAN* untuk membuat pengajuan baru.`
     );
   })();
 
