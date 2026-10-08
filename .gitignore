@@ -24,6 +24,8 @@ uploads/
 wa-bot/auth/
 wa-bot/auth_info_baileys/
 wa-bot/data/
+# Default SESSION_DIR (`./data/conversations`) saat bot/tes dijalankan dari root repo
+/data/
 # QR payload = device-link credential; save-qr.patch is stale
 wa-bot/latest-qr.txt
 wa-bot/save-qr.patch
