@@ -134,7 +134,8 @@ export function Sidebar({ open, onClose }) {
               <div className="flex items-center gap-1 mt-0.5">
                 <Shield size={10} className="text-gold" />
                 <p className="text-[10px] text-slate-400 truncate">
-                  {isSuperadmin ? 'Super Admin Dukcapil' : `Petugas ${kecamatanNama || ''}`}
+                  {/* Superadmin tidak punya wilayah tunggal — tunjukkan cakupan kerjanya, bukan mengulang nama kartu. */}
+                  {isSuperadmin ? 'Semua Wilayah Layanan' : `Petugas ${kecamatanNama || ''}`}
                 </p>
               </div>
             </div>

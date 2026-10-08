@@ -225,7 +225,11 @@ h1, h2, h3, .font-display {
 html, body {
   width: 100%;
   min-height: 100%;
-  overflow-x: hidden;
+  /* overflow-x: clip, NOT hidden: `hidden` turns html/body into a scroll container,
+     which breaks position:sticky on the sidebar (it scrolls away with the page and
+     its dark background stops above the viewport bottom). `clip` keeps horizontal
+     clipping without creating a scroll container. */
+  overflow-x: clip;
   text-size-adjust: 100%;
   -webkit-text-size-adjust: 100%;
 }
