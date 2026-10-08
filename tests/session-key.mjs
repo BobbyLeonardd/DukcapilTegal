@@ -30,7 +30,7 @@ function ok(name, cond, extra = '') {
 }
 
 const LID = '197946905739497';
-const PN = '6282322468783';
+const PN = '6299000000123';
 const lidJid = `${LID}@lid`;
 const pnJid = `${PN}@s.whatsapp.net`;
 

@@ -19,7 +19,7 @@ const load = (bust) => import(new URL(`${MODULE_URL}${bust ? `?v=${bust}` : ''}`
 const { rememberLidPn, resolveWargaNo, canonicalWaId, isPhoneNumber } = await load();
 
 const LID = '197946905739497';
-const PN = '6282322468783';
+const PN = '6299000000123';
 
 let pass = 0;
 const failures = [];
@@ -38,7 +38,7 @@ console.log('Menguji lid-map.js\n');
 // --- isPhoneNumber: a deliverable WhatsApp number (Indonesian) starts with 62 ---
 ok('PN 62... dikenali sebagai nomor HP', isPhoneNumber(PN) === true);
 ok('LID mentah bukan nomor HP', isPhoneNumber(LID) === false);
-ok('nomor berawalan 0 bukan format JID', isPhoneNumber('082322468783') === false);
+ok('nomor berawalan 0 bukan format JID', isPhoneNumber('0899000000123') === false);
 ok('string kosong bukan nomor HP', isPhoneNumber('') === false);
 
 // --- Plain @s.whatsapp.net JID resolves to its numeric part ---
