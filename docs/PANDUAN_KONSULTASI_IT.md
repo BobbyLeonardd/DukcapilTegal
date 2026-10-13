@@ -139,6 +139,12 @@ Skenario pembuktian integrasi real-time antara WhatsApp Bot dan Web Dashboard di
 
 ---
 
+### Q11: "Kalau pesan bot di HP warga tampil 'Menunggu pesan ini...', apakah botnya mati?"
+> **Jawaban**:
+> *"Bukan botnya yang mati — itu aplikasi WhatsApp penerima yang gagal membuka pesan. Sistem kami otomatis mengirim ulang pesan tersebut, dan salinan pesan keluar disimpan tahan-restart, sehingga gangguan sesaat tidak membuat pesan hilang permanen. Pesan yang sempat menempel sebelum pemulihan aktif cukup digeser-hapus di HP penerima."*
+
+---
+
 ## 6. CHECKLIST PERSIAPAN H-1 JAM SEBELUM KONSULTASI
 
 - [ ] Laptop terisi baterai penuh dan charger siap.

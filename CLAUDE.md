@@ -124,6 +124,7 @@ to type. Message delivery is fire-and-forget: there is no read/delivery receipt 
 - NIK is format-checked (16 digits) only; there is no connection to the real population database.
 - Uploaded documents are served via the root path `/uploads/:filename` behind JWT auth + kecamatan scoping (see rule 6). The random filename is a defense-in-depth layer, not the access boundary.
 - Conversation state is stored as JSON files under `wa-bot/data/conversations/`.
+- Outgoing WA messages are cached (last 256 **text** payloads) in `wa-bot/data/outgoing-cache.json` so Baileys can re-send a message the recipient failed to decrypt (the *"Menunggu pesan ini..."* placeholder). Persisted atomically and survives restarts; **file only, no DB/schema change**. Placeholders stuck before the cache existed cannot be repaired (WhatsApp has no API for that).
 
 ## Production (VPS)
 

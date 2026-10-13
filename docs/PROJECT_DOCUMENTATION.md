@@ -221,6 +221,8 @@ Backend menyimpan notifikasi ke tabel `riwayat_status` (`NOTIF_QUEUED`) → bot 
 
 Rating yang dikirim balik warga tersimpan di DB dan tampil di dashboard: **kartu "Rating Layanan"** (rata-rata + jumlah penilaian, ter-scope per kecamatan) di Ringkasan, **kolom Rating** di tabel Antrean dan Arsip, serta **blok "Rating Kepuasan Warga"** di Detail tiket (status SELESAI & DIAMBIL).
 
+**Pemulihan pesan gagal buka (auto kirim ulang):** bila aplikasi WhatsApp penerima gagal mendekripsi pesan bot (di HP muncul *"Menunggu pesan ini. Ini mungkin membutuhkan waktu beberapa saat."*), bot **mengirim ulang** pesan tersebut secara otomatis. Salinan 256 pesan keluar terakhir disimpan di disk (`wa-bot/data/outgoing-cache.json`) sehingga pemulihan tetap bekerja setelah bot atau VM di-restart. Tidak ada perubahan skema database — pesan yang sudah menempel sebelum fitur ini aktif tidak dapat diperbaiki, karena WhatsApp tidak menyediakan API untuk menghapus bubble di perangkat penerima.
+
 ### 5.4 Laporan Otomatis (terjadwal)
 
 Dikonfigurasi **Superadmin** di dashboard > **Pengaturan**: on/off, frekuensi (**Harian / Mingguan / Bulanan / Tahunan**), jam (WIB), field kondisional (hari / tanggal / bulan), dan **nomor WA penerima**. Disimpan di tabel `pengaturan_laporan` (baris tunggal). Bot membaca konfigurasi **tiap 5 menit** (`GET /bot/report/config`) sehingga perubahan berlaku **tanpa restart**, lalu menandai periode terkirim (`POST /bot/report/sent`, `last_sent_period`) agar tidak dobel.

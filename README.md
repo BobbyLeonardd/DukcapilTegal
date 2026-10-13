@@ -143,6 +143,9 @@ DIAJUKAN → (upload dokumen) → SELESAI upload → MENUNGGU_VERIFIKASI
 4. **Laporan Otomatis Terjadwal (Eksklusif Superadmin)**:
    - Dikonfigurasi dari dashboard > **Pengaturan**: on/off, frekuensi **Harian / Mingguan / Bulanan / Tahunan**, jam (WIB), dan nomor WA penerima. Perubahan berlaku **tanpa restart bot**.
    - Merangkum **semua 4 kecamatan**: total masuk, nomor antrean terbit, per-status, per-kecamatan, dan rata-rata rating. Anti kirim-dobel lewat penanda periode.
+5. **Pesan WhatsApp Tahan Gangguan (Auto Kirim Ulang)**:
+   - Bila aplikasi WhatsApp penerima gagal membuka pesan bot (di HP tampak sebagai *"Menunggu pesan ini. Ini mungkin membutuhkan waktu beberapa saat."*), bot otomatis **mengirim ulang** pesan tersebut begitu diminta — warga tidak perlu menunggu atau melapor.
+   - Salinan pesan keluar disimpan di disk (`wa-bot/data/outgoing-cache.json`, 256 pesan terakhir) sehingga pemulihan tetap bekerja **setelah bot atau komputer di-restart**. Tidak ada perubahan skema database.
 
 
 ## 17 Layanan

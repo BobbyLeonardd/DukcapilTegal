@@ -10,9 +10,10 @@ import 'dotenv/config';
 // Nilai ini MENIMPA TZ host supaya mesin dengan zona lain tetap menghasilkan waktu WIB.
 process.env.TZ = 'Asia/Jakarta';
 
-import { writeFileSync, existsSync, readdirSync, statSync, unlinkSync } from 'fs';
+import { writeFileSync, existsSync, readdirSync, statSync, unlinkSync, renameSync, mkdirSync } from 'fs';
+import { fileURLToPath } from 'url';
 import { join } from 'path';
-import makeWASocket, { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } from '@whiskeysockets/baileys';
+import makeWASocket, { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, generateWAMessageContent } from '@whiskeysockets/baileys';
 import qrcode from 'qrcode-terminal';
 import pino from 'pino';
 import { handleMessage, sendNotification } from './handlers/message.js';
@@ -66,6 +67,84 @@ if (masalahKonfigurasi.length) {
 console.log(`[Bot] Konfigurasi OK — backend: ${BACKEND_URL}`);
 
 let sock;
+// Cache pesan KELUAR (bot -> warga) supaya Baileys bisa mengirim ULANG saat HP penerima gagal
+// mendekripsi. Tanpa getMessage, permintaan retry dari HP dijawab "message not available" dan
+// pesan menempel sebagai "Menunggu pesan ini..." selamanya. Murni in-memory: nol tabel, nol
+// kolom, nol relasi DB.
+const sentMessageCache = new Map();
+const SENT_CACHE_MAX = 256;
+// Cache juga ditulis ke disk supaya pesan yang dikirim SEBELUM restart tetap bisa dikirim ulang
+// saat HP penerima gagal mendekripsi. Berkas lokal, BUKAN tabel/kolom DB.
+// fileURLToPath WAJIB: path proyek memuat spasi ("semester 5") dan URL.pathname meng-encode
+// spasi itu jadi %20 sehingga penulisan berkas gagal.
+const CACHE_FILE = fileURLToPath(new URL('../data/outgoing-cache.json', import.meta.url));
+const CACHE_DIR = fileURLToPath(new URL('../data/', import.meta.url));
+let cacheSaveTimer = null;
+
+function loadSentCache() {
+  try {
+    if (!existsSync(CACHE_FILE)) return;
+    const parsed = JSON.parse(readFileSync(CACHE_FILE, 'utf8'));
+    if (!Array.isArray(parsed)) return;
+    for (const [id, entry] of parsed.slice(-SENT_CACHE_MAX)) {
+      if (id && entry) sentMessageCache.set(id, entry);
+    }
+    console.log(`[Bot] Cache pesan keluar dimuat: ${sentMessageCache.size} entri.`);
+  } catch (e) {
+    console.error('[Bot] Cache pesan keluar tidak terbaca — mulai kosong:', e?.message || e);
+  }
+}
+
+// Tulis-terus-rename (pola sama dengan session.js): crash saat menulis tidak boleh merusak
+// berkas cache lama. Digabung timer supaya burst notifikasi tidak menulis per pesan.
+function scheduleSaveSentCache() {
+  if (cacheSaveTimer) return;
+  cacheSaveTimer = setTimeout(() => {
+    cacheSaveTimer = null;
+    try {
+      mkdirSync(CACHE_DIR, { recursive: true });
+      const tmp = `${CACHE_FILE}.${process.pid}.tmp`;
+      writeFileSync(tmp, JSON.stringify([...sentMessageCache]), 'utf8');
+      renameSync(tmp, CACHE_FILE);
+    } catch (e) {
+      console.error('[Bot] Gagal menyimpan cache pesan keluar:', e?.message || e);
+    }
+  }, 300);
+}
+
+async function getMessageForRetry(key) {
+  if (!key?.id) return undefined;
+  const hit = sentMessageCache.get(key.id);
+  // Jejak diagnostik: retry hanya terkirim kalau HP penerima gagal mendekripsi pesan bot.
+  console.log(`[Bot] Retry pesan ${key.id}: ${hit ? 'ada di cache, kirim ulang' : 'TIDAK ada di cache'}`);
+  if (!hit) return undefined;
+  try {
+    return await generateWAMessageContent(hit.content, { upload: sock.waUploadToServer });
+  } catch (e) {
+    console.error('[Bot] getMessage gagal menyusun ulang pesan:', e?.message || e);
+    return undefined;
+  }
+}
+
+// Bungkus sock.sendMessage: catat id + isi pesan yang benar-benar terkirim. Map menjaga urutan
+// penyisipan, jadi kunci tertua ada di depan dan dipangkas lebih dulu.
+function trackOutgoingMessages() {
+  const original = sock.sendMessage.bind(sock);
+  sock.sendMessage = async (jid, content, options) => {
+    const result = await original(jid, content, options);
+    const id = result?.key?.id;
+    // Hanya payload teks yang di-cache: bot ini mengirim teks saja, dan Buffer media tidak
+    // bisa diserialisasi ke JSON (akan membengkakkan berkas cache).
+    if (id && typeof content?.text === 'string') {
+      sentMessageCache.set(id, { jid, content });
+      if (sentMessageCache.size > SENT_CACHE_MAX) {
+        sentMessageCache.delete(sentMessageCache.keys().next().value);
+      }
+      scheduleSaveSentCache();
+    }
+    return result;
+  };
+}
 let connected = false;
 let pollerTimer = null;
 let reportTimer = null;
@@ -91,6 +170,7 @@ function withJidLock(jid, fn) {
 }
 
 async function connectToWhatsApp() {
+  loadSentCache();
   const { state, saveCreds } = await useMultiFileAuthState(SESSION_DIR);
   const { version } = await fetchLatestBaileysVersion();
 
@@ -100,7 +180,9 @@ async function connectToWhatsApp() {
     printQRInTerminal: false,
     logger,
     browser: ['Dukcapil Tegal Bot', 'Chrome', '1.0.0'],
+    getMessage: getMessageForRetry,
   });
+  trackOutgoingMessages();
 
   sock.ev.on('connection.update', (update) => {
     const { connection, lastDisconnect, qr } = update;
