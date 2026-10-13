@@ -16,6 +16,7 @@
 7. [Testing Ekstra & Edge Case](#7-testing-ekstra--edge-case)
 8. [Troubleshooting](#8-troubleshooting)
 9. [Referensi Cepat](#9-referensi-cepat)
+10. [Menjalankan 24/7 (Server)](#10-menjalankan-247-server)
 
 ---
 
@@ -646,3 +647,85 @@ Persiapan: 3 service jalan (`npm start`), bot connected, dashboard terbuka, WA k
 ---
 
 *Panduan SIM Antrean Adminduk — Disdukcapil Kota Tegal, September 2026.*
+
+## 10. Menjalankan 24/7 (Server / Komputer yang Selalu Hidup)
+
+Bagian 1-9 mengasumsikan demo di laptop. Kalau sistem dipakai **terus-menerus** (bot selalu hidup, warga bisa mengirim WhatsApp kapan saja), ada empat hal yang WAJIB disiapkan. Tanpa ini sistem tetap jalan, tetapi cepat atau lambat rusak sendiri.
+
+### 10.1 Batasi ukuran log (WAJIB di Linux)
+
+Log bot sangat rinci: setiap pesan WhatsApp yang masuk membuat Baileys menulis puluhan baris dump sesi. Pada server uji kami, journal menumpuk **762 MB dalam 12 hari** dengan pengaturan bawaan, dan bawaan journald adalah 10% kapasitas disk. Disk penuh membuat SQLite rusak dan bot masuk crash-loop.
+
+```bash
+sudo mkdir -p /etc/systemd/journald.conf.d
+sudo tee /etc/systemd/journald.conf.d/dukcapil-limits.conf > /dev/null <<'CONF'
+[Journal]
+SystemMaxUse=200M
+CONF
+sudo systemctl restart systemd-journald
+```
+
+Verifikasi: `journalctl --disk-usage` harus berhenti di sekitar 200 MB dan tidak tumbuh terus.
+
+### 10.2 Backup database harian (WAJIB)
+
+Database berisi seluruh pengajuan dan berkas warga. Tanpa backup terjadwal, satu kerusakan berkas berarti data hilang.
+
+**Jangan pakai `cp`** — database berjalan mode WAL, sehingga salinan mentah bisa kehilangan transaksi terbaru. Gunakan `VACUUM INTO`:
+
+```bash
+mkdir -p ~/dukcapil-backup
+cd backend
+node -e "new (require('better-sqlite3'))('data/dukcapil.db',{readonly:true}).exec(\"VACUUM INTO '${HOME}/dukcapil-backup/dukcapil-$(date +%F).db'\")"
+```
+
+Jadwalkan harian. Simpan perintahnya sebagai skrip — satu baris panjang di crontab rawan salah kutip, dan gagal dengan `SQLITE_CANTOPEN` kalau folder tujuannya belum ada:
+
+```bash
+mkdir -p ~/dukcapil-backup
+cat > ~/dukcapil-backup.sh <<'SH'
+#!/bin/sh
+set -e
+cd "/path/ke/dukcapil/backend"        # GANTI dengan path proyek Anda (pakai tanda kutip)
+OUT="$HOME/dukcapil-backup"
+mkdir -p "$OUT"
+node -e "new (require('better-sqlite3'))('data/dukcapil.db',{readonly:true}).exec(\`VACUUM INTO '${OUT}/dukcapil-$(date +%F).db'\`)"
+find "$OUT" -name '*.db' -mtime +14 -delete
+SH
+chmod +x ~/dukcapil-backup.sh
+
+~/dukcapil-backup.sh                  # tes sekali dulu: harus selesai tanpa error
+crontab -e                            # tambahkan satu baris (jalan 01:00 tiap hari):
+# 0 1 * * * /bin/sh $HOME/dukcapil-backup.sh >> $HOME/dukcapil-backup/cron.log 2>&1
+```
+
+Verifikasi hasilnya: `ls -lh ~/dukcapil-backup/` harus memuat berkas `dukcapil-<tanggal>.db` yang ukurannya wajar (bukan 0 byte).
+
+Windows: pakai **Task Scheduler** dengan perintah yang sama (PowerShell), atau minimal salin berkas `backend\data\dukcapil.db*` (DB + `-wal` + `-shm`) saat bot dalam keadaan mati.
+
+### 10.3 Pantau bot, jangan hanya andalkan auto-restart
+
+`Restart=always` (systemd) hanya menangani **crash**. Ada kondisi yang membuat bot **berhenti dengan sengaja** dan TIDAK menyambung sendiri: log `SESI WHATSAPP LOGGED OUT` (nomor di-unlink dari HP). Bot diam total dan tidak ada yang tahu sampai warga mengeluh.
+
+```bash
+systemctl is-active dukcapil-bot
+journalctl -u dukcapil-bot --since "1 hour ago" | grep -E 'LOGGED OUT|connected'
+```
+
+Kalau muncul `SESI WHATSAPP LOGGED OUT`: jalankan `npm run wa:reset`, lalu scan QR baru. Tanda lain yang perlu diwaspadai: bot aktif tetapi **tidak ada** baris `[Bot] WhatsApp connected!` setelah restart.
+
+### 10.4 Jalankan otomatis saat komputer menyala
+
+Kalau dijalankan lewat `npm start` di jendela terminal, bot mati begitu jendela ditutup, pengguna logoff, atau komputer restart.
+
+**Windows** — pakai **NSSM** (jalankan sebagai Windows Service) atau **Task Scheduler**: buat task, Trigger **At startup**, Action jalankan `npm start` dengan *Start in* = folder proyek, centang **Run whether user is logged on or not**.
+
+**Linux** — pakai unit systemd (lebih andal daripada `npm start`). Unit produksi kami: `dukcapil-backend.service` + `dukcapil-bot.service` (`enabled`, `Restart=always`, `EnvironmentFile` ke masing-masing `.env`). Keduanya membawa guard satu-instance supaya tidak ada dua klien Baileys pada satu sesi (WhatsApp menolak dengan status 440 lalu reconnect-loop).
+
+### 10.5 Justru LEBIH aman kalau dibiarkan nyala terus
+
+Berbeda dari dugaan umum: **restart adalah pemicu utama masalah sesi WhatsApp.** Setiap restart menyegarkan kunci enkripsi dan membuka peluang pesan gagal dibuka penerima. Sistem sudah dilengkapi pemulihan otomatis (bot mengirim ulang pesan yang gagal dibuka, dengan salinan pesan keluar yang disimpan tahan-restart), tetapi sesi yang dibiarkan hidup stabil membuat gangguan itu praktis tidak muncul.
+
+Jadi kalau servernya memang selalu hidup: **biarkan bot jalan, jangan di-restart tanpa alasan.** Kalau harus deploy perubahan, gabungkan dalam satu kali restart.
+
+---

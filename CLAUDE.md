@@ -124,6 +124,7 @@ to type. Message delivery is fire-and-forget: there is no read/delivery receipt 
 - NIK is format-checked (16 digits) only; there is no connection to the real population database.
 - Uploaded documents are served via the root path `/uploads/:filename` behind JWT auth + kecamatan scoping (see rule 6). The random filename is a defense-in-depth layer, not the access boundary.
 - Conversation state is stored as JSON files under `wa-bot/data/conversations/`.
+- Continuous (24/7) operation needs three things the repo does not set up by default: a journald size cap (Baileys logs are verbose — 762 MB in 12 days on the test VM), a scheduled DB backup via `VACUUM INTO` (never `cp`; the DB runs in WAL mode), and bot monitoring (a `loggedOut` event stops the bot permanently with no auto-reconnect). Guidance: `docs/CARA_PAKAI.md` §10.
 - Outgoing WA messages are cached (last 256 **text** payloads) in `wa-bot/data/outgoing-cache.json` so Baileys can re-send a message the recipient failed to decrypt (the *"Menunggu pesan ini..."* placeholder). Persisted atomically and survives restarts; **file only, no DB/schema change**. Placeholders stuck before the cache existed cannot be repaired (WhatsApp has no API for that).
 
 ## Production (VPS)

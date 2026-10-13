@@ -113,6 +113,7 @@ const lines = [
   '   - Uji WIB:       npm run test:tz',
   '   - Build Web:     npm run build:web',
   '   - Setup Laptop:  lihat CARA_SETUP_LAPTOP_BARU.md',
+  '   - Jalan 24/7:   lihat docs/CARA_PAKAI.md bagian 10 (server selalu hidup)',
   '   - Panduan Pakai: lihat docs/CARA_PAKAI.md',
   '   - Stop Service:  Tekan Ctrl+C di terminal ini',
   '======================================================================',
