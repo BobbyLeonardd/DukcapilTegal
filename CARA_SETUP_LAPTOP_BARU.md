@@ -144,7 +144,7 @@ npm run test:report  # logika jadwal laporan (tanpa backend)
 Bagian 1-9 untuk demo di laptop. Kalau sistem ini dipakai **terus-menerus**, ada empat hal yang wajib disiapkan. Versi lengkap (perintah Linux + Windows) ada di `docs/CARA_PAKAI.md` bagian 10.
 
 1. **Jalankan otomatis saat Windows menyala.** `npm start` di jendela terminal akan mati kalau jendela ditutup atau komputer restart. Pakai **NSSM** atau **Task Scheduler** (Trigger *At startup*, centang *Run whether user is logged on or not*).
-2. **Backup database harian.** Database berisi seluruh pengajuan dan berkas warga. Pakai `VACUUM INTO` — JANGAN `cp`, karena database berjalan mode WAL dan salinan mentah kehilangan transaksi terbaru. Jadwalkan lewat Task Scheduler.
+2. **Backup harian: database DAN dokumen warga.** Pakai `VACUUM INTO` untuk database — JANGAN `cp`, karena database berjalan mode WAL dan salinan mentah kehilangan transaksi terbaru. **Ikut sertakan folder `backend/uploads/`** (dokumen warga): kalau hanya database yang di-backup, dokumennya hilang saat restore. Jadwalkan keduanya lewat Task Scheduler.
 3. **Pantau bot, bukan hanya auto-restart.** Kalau log menampilkan `SESI WHATSAPP LOGGED OUT` (nomor di-unlink dari HP), bot berhenti dan TIDAK menyambung sendiri. Cek berkala, lalu `npm run wa:reset` + scan QR baru.
 4. **Batasi ukuran log** (kalau memakai Linux). Log bot sangat rinci; tanpa batas bisa memenuhi disk.
 

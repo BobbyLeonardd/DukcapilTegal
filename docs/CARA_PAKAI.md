@@ -667,9 +667,9 @@ sudo systemctl restart systemd-journald
 
 Verifikasi: `journalctl --disk-usage` harus berhenti di sekitar 200 MB dan tidak tumbuh terus.
 
-### 10.2 Backup database harian (WAJIB)
+### 10.2 Backup harian — database DAN dokumen warga (WAJIB)
 
-Database berisi seluruh pengajuan dan berkas warga. Tanpa backup terjadwal, satu kerusakan berkas berarti data hilang.
+Ada DUA hal yang harus di-backup: **database** (`backend/data/dukcapil.db`, berisi seluruh pengajuan) dan **dokumen warga** (`backend/uploads/`). Backup database saja TIDAK cukup — berkas dokumen tersimpan di disk terpisah, jadi saat restore database bisa pulih sementara seluruh dokumen warga hilang. Backup tanpa dokumen hanya menghasilkan daftar tiket tanpa berkasnya.
 
 **Jangan pakai `cp`** — database berjalan mode WAL, sehingga salinan mentah bisa kehilangan transaksi terbaru. Gunakan `VACUUM INTO`:
 
@@ -686,11 +686,22 @@ mkdir -p ~/dukcapil-backup
 cat > ~/dukcapil-backup.sh <<'SH'
 #!/bin/sh
 set -e
-cd "/path/ke/dukcapil/backend"        # GANTI dengan path proyek Anda (pakai tanda kutip)
 OUT="$HOME/dukcapil-backup"
 mkdir -p "$OUT"
-node -e "new (require('better-sqlite3'))('data/dukcapil.db',{readonly:true}).exec(\`VACUUM INTO '${OUT}/dukcapil-$(date +%F).db'\`)"
-find "$OUT" -name '*.db' -mtime +14 -delete
+STAMP=$(date +%F)
+
+# 1) Database - VACUUM INTO, BUKAN cp (DB berjalan mode WAL).
+#    Dijalankan DARI folder backend supaya paket better-sqlite3 ketemu.
+cd "/path/ke/dukcapil/backend"          # GANTI dengan path proyek Anda (pakai tanda kutip)
+node -e "new (require('better-sqlite3'))('data/dukcapil.db',{readonly:true}).exec(\`VACUUM INTO '${OUT}/dukcapil-${STAMP}.db'\`)"
+
+# 2) Dokumen warga - WAJIB ikut, kalau tidak berkasnya hilang saat restore
+cd "/path/ke/dukcapil"                  # GANTI juga (folder induk proyek)
+tar czf "$OUT/uploads-${STAMP}.tar.gz" -C backend uploads
+
+# Simpan 14 hari terakhir
+find "$OUT" -name 'dukcapil-*.db' -mtime +14 -delete
+find "$OUT" -name 'uploads-*.tar.gz' -mtime +14 -delete
 SH
 chmod +x ~/dukcapil-backup.sh
 
@@ -699,9 +710,9 @@ crontab -e                            # tambahkan satu baris (jalan 01:00 tiap h
 # 0 1 * * * /bin/sh $HOME/dukcapil-backup.sh >> $HOME/dukcapil-backup/cron.log 2>&1
 ```
 
-Verifikasi hasilnya: `ls -lh ~/dukcapil-backup/` harus memuat berkas `dukcapil-<tanggal>.db` yang ukurannya wajar (bukan 0 byte).
+Verifikasi hasilnya: `ls -lh ~/dukcapil-backup/` harus memuat DUA berkas per hari — `dukcapil-<tanggal>.db` dan `uploads-<tanggal>.tar.gz` — keduanya berukuran wajar (bukan 0 byte).
 
-Windows: pakai **Task Scheduler** dengan perintah yang sama (PowerShell), atau minimal salin berkas `backend\data\dukcapil.db*` (DB + `-wal` + `-shm`) saat bot dalam keadaan mati.
+Windows: pakai **Task Scheduler** dengan perintah yang sama (PowerShell), atau minimal salin berkas `backend\data\dukcapil.db*` (DB + `-wal` + `-shm`) **beserta seluruh folder `backend\uploads\`** saat bot dalam keadaan mati.
 
 ### 10.3 Pantau bot, jangan hanya andalkan auto-restart
 
@@ -727,5 +738,44 @@ Kalau dijalankan lewat `npm start` di jendela terminal, bot mati begitu jendela 
 Berbeda dari dugaan umum: **restart adalah pemicu utama masalah sesi WhatsApp.** Setiap restart menyegarkan kunci enkripsi dan membuka peluang pesan gagal dibuka penerima. Sistem sudah dilengkapi pemulihan otomatis (bot mengirim ulang pesan yang gagal dibuka, dengan salinan pesan keluar yang disimpan tahan-restart), tetapi sesi yang dibiarkan hidup stabil membuat gangguan itu praktis tidak muncul.
 
 Jadi kalau servernya memang selalu hidup: **biarkan bot jalan, jangan di-restart tanpa alasan.** Kalau harus deploy perubahan, gabungkan dalam satu kali restart.
+
+---
+
+### 10.6 Retensi data & pemantauan disk
+
+Sistem membersihkan sendiri berkas sementara, tetapi **arsip warga disimpan permanen** — itu memang yang diinginkan untuk instansi. Bagian ini menjelaskan apa yang tumbuh, apa yang dibuang otomatis, dan kapan perlu bertindak.
+
+**Dibersihkan otomatis (tidak perlu intervensi):**
+
+| Yang tumbuh | Kapan dibuang |
+|---|---|
+| Berkas tmp yatim (`wa-bot/tmp/`) | 24 jam |
+| State percakapan warga (`wa-bot/data/conversations/`) | 7 hari (atur lewat `BOT_CONVERSATION_MAX_DAYS`) |
+| Dokumen yang **diganti** warga | langsung saat upload pengganti tersimpan |
+| Berkas upload yang ditolak validasi | langsung |
+| Cache pesan keluar (`wa-bot/data/outgoing-cache.json`) | maksimum 256 entri |
+
+Housekeeping berjalan tiap **6 jam** dan meninggalkan jejak di log: `[Bot] Housekeeping: ...`.
+
+**Disimpan permanen (JANGAN dihapus otomatis):**
+
+| Yang tumbuh | Laju terukur | Perkiraan |
+|---|---|---|
+| `backend/uploads/` (dokumen warga) | ~49 KB per tiket | 10.000 tiket ≈ 0,5 GB |
+| `wa-bot/auth/` (sesi WhatsApp) | ~42 KB per nomor | 10.000 nomor ≈ 0,4 GB |
+| Riwayat status di database | ~8 KB per pengajuan | 10.000 pengajuan ≈ 0,08 GB |
+
+**Total perkiraan: sekitar 1 GB untuk 10.000 tiket + 10.000 warga.** Untuk skala kota, aplikasi ini tidak akan menghabiskan disk.
+
+**Yang perlu dipantau secara berkala:**
+
+```bash
+df -h /                                              # sisa disk
+du -sh backend/uploads wa-bot/auth backend/data      # bagian aplikasi
+```
+
+Kalau sisa disk turun di bawah sekitar 20%, periksa hal di luar aplikasi lebih dulu (log sistem, cache paket, berkas lain) — aplikasi ini sendiri tumbuh sangat lambat.
+
+**Kalau suatu saat ruang memang perlu dikurangi:** jangan hapus dokumen secara otomatis. Arsipkan secara **manual** — pindahkan dokumen tiket yang sudah lama selesai ke arsip terkompresi, lalu pastikan arsip itu ikut ter-backup. Menghapus dokumen warga adalah keputusan kebijakan instansi, bukan keputusan teknis; dan dokumen yang sudah dihapus tidak bisa dikembalikan saat dibutuhkan untuk audit atau sengketa.
 
 ---
