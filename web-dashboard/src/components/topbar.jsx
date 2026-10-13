@@ -39,6 +39,8 @@ export function Topbar({ onMenuClick }) {
     ? 'Antrean'
     : pathname.startsWith('/riwayat')
     ? 'Riwayat'
+    : pathname.startsWith('/hpl')
+    ? 'Kelola HPL'
     : pathname.startsWith('/lokasi')
     ? 'Titik Layanan'
     : pathname.startsWith('/pengaturan')

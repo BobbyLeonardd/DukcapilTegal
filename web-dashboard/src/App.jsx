@@ -11,6 +11,7 @@ const DetailPage = lazy(() => import('@/pages/DetailPage'));
 const RiwayatPage = lazy(() => import('@/pages/RiwayatPage'));
 const PengaturanPage = lazy(() => import('@/pages/PengaturanPage'));
 const LokasiPage = lazy(() => import('@/pages/LokasiPage'));
+const HplPage = lazy(() => import('@/pages/HplPage'));
 const LoginPage = lazy(() => import('@/pages/LoginPage'));
 
 export default function App() {
@@ -26,6 +27,7 @@ export default function App() {
                 <Route path="/antrean/:id" element={<DetailPage />} />
                 <Route path="/riwayat" element={<RiwayatPage />} />
                 <Route path="/lokasi" element={<LokasiPage />} />
+                <Route path="/hpl" element={<HplPage />} />
                 <Route path="/pengaturan" element={<PengaturanPage />} />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />

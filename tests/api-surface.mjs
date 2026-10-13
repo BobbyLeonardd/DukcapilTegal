@@ -489,7 +489,54 @@ section('Titik layanan & jemput bola (/api/lokasi)');
   }
 }
 
-// ============================================================ HASIL
+
+// ============================================================ HPL (menu khusus Superadmin)
+// Tiket HPL punya menu sendiri dan TIDAK boleh muncul di antrean biasa; sebaliknya petugas
+// kecamatan tidak boleh menyentuh endpoint HPL sama sekali.
+{
+  section('HPL — menu khusus Superadmin');
+  const listBiasa = await req('GET', '/pengajuan?limit=1000', { token: superToken });
+  const rowsBiasa = listBiasa.data?.data || [];
+  ok(
+    'antrean biasa tidak memuat tiket HPL',
+    rowsBiasa.every((r) => !r.khusus_superadmin),
+    `hpl_di_antrean=${rowsBiasa.filter((r) => r.khusus_superadmin).length}`
+  );
+
+  const hplSuper = await req('GET', '/pengajuan/hpl?limit=100', { token: superToken });
+  ok('GET /pengajuan/hpl (superadmin) → 200', hplSuper.status === 200, `status=${hplSuper.status}`);
+  ok('respons HPL punya bentuk paginasi sama', typeof hplSuper.data?.total === 'number' && Array.isArray(hplSuper.data?.data));
+  ok(
+    'semua baris di /pengajuan/hpl bertanda khusus_superadmin',
+    (hplSuper.data?.data || []).every((r) => r.khusus_superadmin),
+    `n=${(hplSuper.data?.data || []).length}`
+  );
+
+  const hplStats = await req('GET', '/pengajuan/hpl/stats', { token: superToken });
+  ok('GET /pengajuan/hpl/stats → 200', hplStats.status === 200 && typeof hplStats.data?.total === 'number', `status=${hplStats.status}`);
+
+  const hplPetugas = await req('GET', '/pengajuan/hpl', { token: tbToken });
+  ok('petugas kecamatan → 403 di /pengajuan/hpl', hplPetugas.status === 403, `status=${hplPetugas.status}`);
+  const hplStatsPetugas = await req('GET', '/pengajuan/hpl/stats', { token: tbToken });
+  ok('petugas kecamatan → 403 di /pengajuan/hpl/stats', hplStatsPetugas.status === 403, `status=${hplStatsPetugas.status}`);
+  const hplTanpaToken = await req('GET', '/pengajuan/hpl', {});
+  ok('tanpa token → 401 di /pengajuan/hpl', hplTanpaToken.status === 401, `status=${hplTanpaToken.status}`);
+
+  // Statistik operasional harus konsisten dengan daftar antrean biasa: keduanya sama-sama
+  // mengecualikan layanan khusus, jadi jumlah tiket berjalan harus sama.
+  const statsSuper = await req('GET', '/pengajuan/stats/summary', { token: superToken });
+  const OPEN = ['DIAJUKAN', 'MENUNGGU_VERIFIKASI', 'VALID', 'DIPROSES'];
+  const openDariDaftar = rowsBiasa.filter((r) => OPEN.includes(r.status)).length;
+  const bebanDariStats = (statsSuper.data?.byKecamatan || []).reduce((a, k) => a + k.count, 0);
+  ok(
+    'statistik mengecualikan HPL sama seperti daftar antrean',
+    bebanDariStats === openDariDaftar,
+    `stats=${bebanDariStats} daftar=${openDariDaftar}`
+  );
+}
+
+// ============================================================ HASIL
+
 console.log(`\n${'='.repeat(60)}`);
 console.log(`HASIL PERMUKAAN API: ${pass} lulus, ${failures.length} gagal`);
 if (failures.length) {

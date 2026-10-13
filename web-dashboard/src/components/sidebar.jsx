@@ -10,6 +10,7 @@ import {
   Shield,
   MapPin,
   X,
+  Baby,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { cn, KECAMATAN_MAP } from '@/lib/utils';
@@ -17,6 +18,7 @@ import { cn, KECAMATAN_MAP } from '@/lib/utils';
 const navItems = [
   { to: '/', label: 'Ringkasan Operasional', icon: LayoutDashboard },
   { to: '/antrean', label: 'Antrean dan Verifikasi', icon: ListOrdered },
+  { to: '/hpl', label: 'Kelola HPL', icon: Baby, superadminOnly: true },
   { to: '/riwayat', label: 'Arsip dan Riwayat', icon: History },
   { to: '/lokasi', label: 'Titik Layanan & Jemput Bola', icon: MapPin, superadminOnly: true },
   { to: '/pengaturan', label: 'Pengaturan Akun', icon: Settings },

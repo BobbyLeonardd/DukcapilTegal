@@ -49,14 +49,16 @@ router.get('/stats/summary', authMiddleware, requireKecamatanScope, (req, res) =
 
   let where = '1=1';
   const params = [];
+  // Layanan yang punya menu sendiri (mis. HPL) tidak ikut statistik operasional untuk SIAPA PUN,
+  // termasuk Superadmin: angka di Ringkasan harus sama dengan isi daftar "Antrean dan Verifikasi"
+  // yang juga mengecualikannya. Tiket HPL dipantau di kartu menu "Kelola HPL".
+  where += ' AND sub_layanan_id NOT IN (SELECT id FROM sub_layanan WHERE khusus_superadmin = 1)';
   if (kecFilter) {
     where += ' AND kecamatan_id = ?';
     params.push(kecFilter);
   }
   if (req.user.role !== 'superadmin') {
     where += ' AND lokasi_id IS NULL';
-    // Tiket layanan khusus Superadmin tidak dihitung di statistik petugas kecamatan.
-    where += ' AND sub_layanan_id NOT IN (SELECT id FROM sub_layanan WHERE khusus_superadmin = 1)';
   } else if (req.query.lokasi_id) {
     if (req.query.lokasi_id === 'kantor' || req.query.lokasi_id === 'none') {
       where += ' AND lokasi_id IS NULL';
@@ -149,6 +151,71 @@ router.get('/stats/summary', authMiddleware, requireKecamatanScope, (req, res) =
   });
 });
 
+// Daftar khusus layanan yang dikelola Superadmin (mis. HPL). Dipisah dari daftar antrean biasa
+// supaya tiket HPL tidak tercampur dengan antrean TPDK/MPP. Petugas kecamatan selalu ditolak —
+// endpoint ini tidak pernah berguna untuk mereka, jadi tidak ada jalur "lihat sebagian".
+// Didaftarkan SEBELUM '/:id' supaya "hpl" tidak tertangkap sebagai id.
+router.get('/hpl', authMiddleware, (req, res) => {
+  if (req.user.role !== 'superadmin') {
+    return res.status(403).json({ error: 'Akses ditolak (layanan ini dikelola oleh Superadmin)' });
+  }
+
+  const db = getDb();
+  const { status, search } = req.query;
+  const page = toPositiveInt(req.query.page, 1);
+  const limit = Math.min(toPositiveInt(req.query.limit, 20), 1000);
+  const offset = (page - 1) * limit;
+
+  let sql = `SELECT p.*, k.nama as kategori_nama, sl.nama as sub_nama, sl.khusus_superadmin,
+                    kec.nama as kecamatan_nama, lok.nama as lokasi_nama, lok.tipe as lokasi_tipe
+    FROM pengajuan p
+    JOIN kategori_layanan k ON p.kategori_id = k.id
+    JOIN sub_layanan sl ON p.sub_layanan_id = sl.id
+    JOIN kecamatan kec ON p.kecamatan_id = kec.id
+    LEFT JOIN lokasi_layanan lok ON p.lokasi_id = lok.id
+    WHERE sl.khusus_superadmin = 1`;
+  const params = [];
+
+  if (status && status !== 'all') {
+    sql += ` AND p.status = ?`;
+    params.push(status);
+  }
+  if (search) {
+    const escaped = String(search).replace(/[\\%_]/g, (c) => '\\' + c);
+    sql += ` AND (p.nomor_antrean LIKE ? ESCAPE '\\' OR p.nik_input LIKE ? ESCAPE '\\' OR p.nama_input LIKE ? ESCAPE '\\')`;
+    params.push(`%${escaped}%`, `%${escaped}%`, `%${escaped}%`);
+  }
+
+  const whereClause = sql.substring(sql.indexOf('WHERE'));
+  const total = db.prepare(
+    `SELECT COUNT(*) as total FROM pengajuan p
+     JOIN sub_layanan sl ON p.sub_layanan_id = sl.id ${whereClause}`
+  ).get(...params).total;
+
+  sql += ` ORDER BY p.created_at DESC LIMIT ? OFFSET ?`;
+  params.push(limit, offset);
+
+  res.json({ data: db.prepare(sql).all(...params), total, page, limit });
+});
+
+// Ringkasan HPL untuk kartu di atas daftar (per status, dalam cakupan layanan khusus).
+router.get('/hpl/stats', authMiddleware, (req, res) => {
+  if (req.user.role !== 'superadmin') {
+    return res.status(403).json({ error: 'Akses ditolak (layanan ini dikelola oleh Superadmin)' });
+  }
+  const db = getDb();
+  const statusCounts = db.prepare(
+    `SELECT p.status, COUNT(*) as count FROM pengajuan p
+     JOIN sub_layanan sl ON p.sub_layanan_id = sl.id
+     WHERE sl.khusus_superadmin = 1 GROUP BY p.status`
+  ).all();
+  const total = db.prepare(
+    `SELECT COUNT(*) as total FROM pengajuan p
+     JOIN sub_layanan sl ON p.sub_layanan_id = sl.id WHERE sl.khusus_superadmin = 1`
+  ).get().total;
+  res.json({ statusCounts, total });
+});
+
 // List pengajuan (with filter)
 router.get('/', authMiddleware, requireKecamatanScope, (req, res) => {
   const db = getDb();
@@ -189,6 +256,10 @@ router.get('/', authMiddleware, requireKecamatanScope, (req, res) => {
       params.push(lokasi_id);
     }
   }
+
+  // Antrean biasa TIDAK memuat layanan yang punya menu sendiri (mis. HPL) — Superadmin
+  // mengelolanya di menu "Kelola HPL", supaya tidak ada tiket yang diurus dua tempat.
+  sql += ` AND p.sub_layanan_id NOT IN (SELECT id FROM sub_layanan WHERE khusus_superadmin = 1)`;
 
   if (status && status !== 'all') {
     sql += ` AND p.status = ?`;
