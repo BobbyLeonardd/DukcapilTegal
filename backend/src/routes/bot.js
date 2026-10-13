@@ -130,6 +130,38 @@ function hapusBerkasUnggahan(namaFile) {
 // documents; 12 leaves headroom while bounding per-ticket disk usage.
 const MAX_DOKUMEN_AKTIF = 12;
 
+// Field isian tambahan per layanan (sub_layanan.field_tambahan_json). Divalidasi di SERVER, bukan
+// hanya di bot: versi bot yang tertinggal harus tetap ditolak, dan data ini langsung tampil di
+// dashboard petugas tanpa pemeriksaan lain.
+function validasiDataTambahan(fieldTambahanJson, data) {
+  let fields = [];
+  try {
+    const v = JSON.parse(fieldTambahanJson || 'null');
+    if (Array.isArray(v)) fields = v.filter((f) => f && typeof f.key === 'string' && typeof f.label === 'string');
+  } catch {
+    fields = [];
+  }
+  if (!fields.length) return { fields, nilai: null, error: null };
+
+  const sumber = data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+  const nilai = {};
+  for (const f of fields) {
+    const teks = typeof sumber[f.key] === 'string' ? sumber[f.key].trim().replace(/\s+/g, ' ') : '';
+    if (!teks) return { fields, nilai: null, error: `Field "${f.label}" wajib diisi` };
+    if (f.tipe === 'nik' && !/^\d{16}$/.test(teks)) {
+      return { fields, nilai: null, error: `${f.label} harus 16 digit angka` };
+    }
+    if (f.tipe === 'nama' && (teks.length < 3 || teks.length > 60 || !/^[A-Za-z.,'\s-]+$/.test(teks))) {
+      return { fields, nilai: null, error: `${f.label} harus 3-60 karakter huruf` };
+    }
+    if (f.tipe === 'teks' && (teks.length < 3 || teks.length > 120)) {
+      return { fields, nilai: null, error: `${f.label} harus 3-120 karakter` };
+    }
+    nilai[f.key] = teks;
+  }
+  return { fields, nilai, error: null };
+}
+
 function sameWa(left, right) {
   const a = String(left || '').replace(/\D/g, '');
   const b = String(right || '').replace(/\D/g, '');
@@ -161,7 +193,7 @@ function loadOwnedPengajuan(db, nomor, noWa) {
 
 // Create pengajuan from WA bot
 router.post('/pengajuan', (req, res) => {
-  const { kategori_id, sub_layanan_id, nik_input, nama_input, no_wa, kecamatan_id, lokasi_id } = req.body;
+  const { kategori_id, sub_layanan_id, nik_input, nama_input, no_wa, kecamatan_id, lokasi_id, data_tambahan } = req.body;
 
   if (!kategori_id || !sub_layanan_id || !nik_input || !no_wa || !kecamatan_id) {
     return res.status(400).json({ error: 'Field wajib: kategori_id, sub_layanan_id, nik_input, no_wa, kecamatan_id' });
@@ -179,10 +211,15 @@ router.post('/pengajuan', (req, res) => {
 
   const db = getDb();
   const kategori = db.prepare('SELECT id FROM kategori_layanan WHERE id = ?').get(kategori_id);
-  const sub = db.prepare('SELECT id, kategori_id FROM sub_layanan WHERE id = ?').get(sub_layanan_id);
+  const sub = db.prepare('SELECT id, kategori_id, field_tambahan_json FROM sub_layanan WHERE id = ?').get(sub_layanan_id);
   const kecamatan = db.prepare('SELECT id FROM kecamatan WHERE id = ?').get(kecamatan_id);
   if (!kategori || !sub || Number(sub.kategori_id) !== Number(kategori_id) || !kecamatan) {
     return res.status(400).json({ error: 'Layanan atau kecamatan tidak valid' });
+  }
+
+  const cekData = validasiDataTambahan(sub.field_tambahan_json, data_tambahan);
+  if (cekData.error) {
+    return res.status(400).json({ error: cekData.error });
   }
 
   let lokasi = null;
@@ -231,9 +268,9 @@ router.post('/pengajuan', (req, res) => {
   const alokasikan = db.transaction(() => {
     const nomorBaru = generateAntreanNumber(kecamatan_id, lokasi?.id || null);
     const hasil = db.prepare(
-      `INSERT INTO pengajuan (warga_id, kategori_id, sub_layanan_id, nik_input, nama_input, no_wa, kecamatan_id, lokasi_id, nomor_antrean, tanggal_antrean, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, date('now', '+7 hours'), 'DIAJUKAN')`
-    ).run(warga.id, kategori_id, sub_layanan_id, nik_input, nama_input || null, noWaNorm, kecamatan_id, lokasi?.id || null, nomorBaru);
+      `INSERT INTO pengajuan (warga_id, kategori_id, sub_layanan_id, nik_input, nama_input, no_wa, kecamatan_id, lokasi_id, nomor_antrean, tanggal_antrean, status, data_tambahan)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, date('now', '+7 hours'), 'DIAJUKAN', ?)`
+    ).run(warga.id, kategori_id, sub_layanan_id, nik_input, nama_input || null, noWaNorm, kecamatan_id, lokasi?.id || null, nomorBaru, cekData.nilai ? JSON.stringify(cekData.nilai) : null);
     // Riwayat audit ikut SATU transaksi: kalau INSERT commit tapi riwayat dicatat setelahnya dan
     // proses mati di sela, audit DIAJUKAN hilang (retry bot juga bermasalah).
     const catatanRiwayat = lokasi
@@ -370,6 +407,18 @@ router.post('/pengajuan/:id/selesai-upload', (req, res) => {
       dokumen_kurang: kurang,
       dokumen_terkirim: terkirim,
     });
+  }
+
+  // Data tambahan juga ditegakkan di server: tiket HPL tanpa NIK ibu/ayah atau fasyankes tidak
+  // boleh masuk antrean verifikasi (petugas tidak punya cara meminta ulang data ini).
+  const subLayanan = db.prepare('SELECT field_tambahan_json FROM sub_layanan WHERE id = ?').get(pengajuan.sub_layanan_id);
+  if (subLayanan?.field_tambahan_json) {
+    let isi = null;
+    try { isi = pengajuan.data_tambahan ? JSON.parse(pengajuan.data_tambahan) : null; } catch { isi = null; }
+    const cekData = validasiDataTambahan(subLayanan.field_tambahan_json, isi);
+    if (cekData.error) {
+      return res.status(400).json({ error: `Data tambahan belum lengkap: ${cekData.error}` });
+    }
   }
 
   // Status + both audit rows in one transaction: a partial write would leave the ticket

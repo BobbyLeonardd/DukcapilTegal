@@ -423,8 +423,13 @@ function AntreanContent() {
                         <div className="font-medium text-slate-800 truncate max-w-[210px]">
                           {row.sub_nama}
                         </div>
-                        <div className="text-[11px] text-slate-500 truncate max-w-[210px]">
-                          {row.kategori_nama}
+                        <div className="text-[11px] text-slate-500 truncate max-w-[210px] flex items-center gap-1.5">
+                          <span className="truncate">{row.kategori_nama}</span>
+                          {row.khusus_superadmin ? (
+                            <span className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold border border-accent/30 bg-accent/10 text-accent uppercase tracking-wide">
+                              Superadmin
+                            </span>
+                          ) : null}
                         </div>
                       </td>
 

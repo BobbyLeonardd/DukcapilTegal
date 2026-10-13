@@ -271,7 +271,9 @@ async function main() {
   ok('HALO menampilkan daftar kecamatan', out.includes('Pilih lokasi pelayanan') && out.includes('Tegal Selatan'));
   ok('menu menyebut perintah baru (ANTREAN & LANJUT)', out.includes('ANTREAN') && out.includes('LANJUT'));
   out = await say(JID1, '99');
-  ok('nomor kecamatan di luar daftar ditolak', out.includes('Pilih nomor 1-4'), out.slice(0, 80));
+  // Jumlah pilihan ikut data lokasi aktif (titik jemput bola bisa ditambah dari dashboard),
+  // jadi yang diuji adalah penolakan di luar rentang, bukan angka pastinya.
+  ok('nomor kecamatan di luar daftar ditolak', /Pilih nomor 1-\d+/.test(out), out.slice(0, 80));
 
   // ---------- 2. Alur lengkap sampai nomor antrean terbit ----------
   section('Alur pengajuan warga');

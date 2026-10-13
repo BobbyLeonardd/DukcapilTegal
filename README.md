@@ -77,7 +77,7 @@ Dashboard menggunakan formulir login resmi tanpa tombol bantuan demo agar autent
 
 Database bawaan dalam kondisi **bersih (0 data permohonan dummy warga)**:
 - Tabel antrean dan berkas kosong, siap menerima pengajuan asli dari warga via WhatsApp bot.
-- Master data (4 kecamatan, 27 kelurahan, 16 kategori layanan / 31 sub-layanan, dan 5 akun dinas — 1 superadmin + 4 petugas) aktif penuh.
+- Master data (4 kecamatan, 27 kelurahan, 17 kategori layanan / 32 sub-layanan, dan 5 akun dinas — 1 superadmin + 4 petugas) aktif penuh.
 - Jika sewaktu-waktu membutuhkan data latihan dummy untuk gladi bersih: jalankan `npm run seed:demo`. Untuk membersihkannya kembali kapan saja: jalankan `npm run seed:demo -- --clean`.
 
 ## Architecture

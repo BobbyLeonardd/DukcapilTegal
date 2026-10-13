@@ -27,6 +27,7 @@ export const KATEGORI_LIST = [
   { id: 14, nama: 'Perubahan Nama' },
   { id: 15, nama: 'Peristiwa Penting Lainnya' },
   { id: 16, nama: 'Keterangan Kependudukan' },
+  { id: 17, nama: 'HPL (Hari Perkiraan Lahir)' },
 ];
 
 // Kantor Disdukcapil Kota Tegal — tujuan pengarahan untuk layanan yang tidak dilayani di kecamatan.

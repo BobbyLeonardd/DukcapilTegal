@@ -26,6 +26,12 @@ function loadScopedPengajuan(db, req) {
   const pengajuan = db.prepare('SELECT * FROM pengajuan WHERE id = ?').get(req.params.id);
   if (!pengajuan) return { error: { status: 404, body: { error: 'Pengajuan tidak ditemukan' } } };
   if (req.user.role !== 'superadmin') {
+    // Layanan bertanda khusus_superadmin (mis. HPL) tidak pernah dikelola petugas kecamatan —
+    // termasuk lewat URL langsung, bukan hanya disembunyikan dari daftar.
+    const khusus = db.prepare('SELECT khusus_superadmin FROM sub_layanan WHERE id = ?').get(pengajuan.sub_layanan_id);
+    if (khusus?.khusus_superadmin) {
+      return { error: { status: 403, body: { error: 'Akses ditolak (layanan ini dikelola oleh Superadmin)' } } };
+    }
     if (pengajuan.lokasi_id) {
       return { error: { status: 403, body: { error: 'Akses ditolak (layanan jemput bola dikelola oleh Superadmin)' } } };
     }
@@ -49,6 +55,8 @@ router.get('/stats/summary', authMiddleware, requireKecamatanScope, (req, res) =
   }
   if (req.user.role !== 'superadmin') {
     where += ' AND lokasi_id IS NULL';
+    // Tiket layanan khusus Superadmin tidak dihitung di statistik petugas kecamatan.
+    where += ' AND sub_layanan_id NOT IN (SELECT id FROM sub_layanan WHERE khusus_superadmin = 1)';
   } else if (req.query.lokasi_id) {
     if (req.query.lokasi_id === 'kantor' || req.query.lokasi_id === 'none') {
       where += ' AND lokasi_id IS NULL';
@@ -150,7 +158,8 @@ router.get('/', authMiddleware, requireKecamatanScope, (req, res) => {
   const limit = Math.min(toPositiveInt(req.query.limit, 20), 1000);
   const offset = (page - 1) * limit;
 
-  let sql = `SELECT p.*, k.nama as kategori_nama, sl.nama as sub_nama, kec.nama as kecamatan_nama,
+  let sql = `SELECT p.*, k.nama as kategori_nama, sl.nama as sub_nama, sl.khusus_superadmin,
+                    kec.nama as kecamatan_nama,
                     lok.nama as lokasi_nama, lok.tipe as lokasi_tipe
     FROM pengajuan p
     JOIN kategori_layanan k ON p.kategori_id = k.id
@@ -168,6 +177,8 @@ router.get('/', authMiddleware, requireKecamatanScope, (req, res) => {
   if (req.user.role !== 'superadmin') {
     // Petugas loket kecamatan hanya melihat antrean kantor reguler
     sql += ` AND p.lokasi_id IS NULL`;
+    // Layanan khusus Superadmin (mis. HPL) tidak muncul di antrean petugas kecamatan.
+    sql += ` AND p.sub_layanan_id NOT IN (SELECT id FROM sub_layanan WHERE khusus_superadmin = 1)`;
   } else if (lokasi_id) {
     if (lokasi_id === 'kantor' || lokasi_id === 'none') {
       sql += ` AND p.lokasi_id IS NULL`;
@@ -210,7 +221,8 @@ router.get('/:id', authMiddleware, (req, res) => {
   const db = getDb();
   const pengajuan = db.prepare(
     `SELECT p.*, k.nama as kategori_nama, sl.nama as sub_nama, sl.persyaratan_json,
-      sl.formulir, sl.estimasi_menit, sl.catatan_hadir, kec.nama as kecamatan_nama,
+      sl.formulir, sl.estimasi_menit, sl.catatan_hadir, sl.field_tambahan_json,
+      sl.khusus_superadmin, kec.nama as kecamatan_nama,
       lok.nama as lokasi_nama, lok.tipe as lokasi_tipe
     FROM pengajuan p
     JOIN kategori_layanan k ON p.kategori_id = k.id
@@ -225,6 +237,13 @@ router.get('/:id', authMiddleware, (req, res) => {
   }
 
   if (req.user.role !== 'superadmin') {
+    // Detail punya cek scope sendiri (bukan loadScopedPengajuan) — tanpa baris ini petugas
+    // kecamatan masih bisa membuka tiket layanan khusus Superadmin lewat URL langsung dan
+    // membaca data pribadi di dalamnya (mis. NIK ibu/ayah pada HPL).
+    const khusus = db.prepare('SELECT khusus_superadmin FROM sub_layanan WHERE id = ?').get(pengajuan.sub_layanan_id);
+    if (khusus?.khusus_superadmin) {
+      return res.status(403).json({ error: 'Akses ditolak (layanan ini dikelola oleh Superadmin)' });
+    }
     if (pengajuan.lokasi_id) {
       return res.status(403).json({ error: 'Akses ditolak (layanan jemput bola dikelola oleh Superadmin)' });
     }

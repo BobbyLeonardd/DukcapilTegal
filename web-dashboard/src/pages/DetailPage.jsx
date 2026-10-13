@@ -197,6 +197,25 @@ function DetailContent() {
       return [];
     }
   })();
+  // Field isian tambahan layanan (mis. HPL): definisi dari sub_layanan + jawaban warga dari
+  // pengajuan. Keduanya JSON — nilai rusak jangan melempar seluruh halaman ke ErrorBoundary.
+  const fieldTambahan = (() => {
+    try {
+      const v = JSON.parse(data.field_tambahan_json || 'null');
+      return Array.isArray(v) ? v : [];
+    } catch {
+      return [];
+    }
+  })();
+  const dataTambahan = (() => {
+    try {
+      const v = JSON.parse(data.data_tambahan || 'null');
+      return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+    } catch {
+      return {};
+    }
+  })();
+
   const activeDocName = persyaratan[activeDocIdx] || persyaratan[0];
   const uploadedDoc = data.dokumen?.find((d) => d.jenis_dokumen === activeDocName);
   const activeFileUrl = uploadedDoc ? getFileUrl(uploadedDoc.file_path) : '';
@@ -268,6 +287,12 @@ function DetailContent() {
               <span className={`w-1.5 h-1.5 rounded-full ${sc.dot || 'bg-slate-400'}`} />
               {sc.label || data.status}
             </span>
+            {data.khusus_superadmin ? (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold border border-accent/30 bg-accent/10 text-accent">
+                <ShieldCheck size={11} />
+                <span>Khusus Superadmin</span>
+              </span>
+            ) : null}
           </div>
         </div>
 
@@ -541,6 +566,34 @@ function DetailContent() {
               </div>
             </div>
           </div>
+
+          {/* Card Data Tambahan Layanan (mis. HPL: NIK & nama orang tua, fasyankes) */}
+          {fieldTambahan.length > 0 && (
+            <div className="bg-white rounded-xl border border-slate-200 shadow-soft p-4 sm:p-5">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3 pb-2 border-b border-slate-100">
+                Data Tambahan Layanan
+              </h3>
+              <div className="space-y-2.5 text-xs">
+                {fieldTambahan.map((f) => {
+                  const nilai = dataTambahan[f.key];
+                  return (
+                    <div key={f.key} className="flex items-start justify-between gap-3">
+                      <span className="text-[11px] text-slate-500 shrink-0">{f.label}:</span>
+                      <span
+                        className={
+                          nilai
+                            ? 'font-semibold text-slate-900 text-right break-words min-w-0'
+                            : 'font-semibold text-red-600 text-right'
+                        }
+                      >
+                        {nilai || 'Belum diisi'}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Card Tindakan Verifikasi */}
           <div className="bg-white rounded-xl border border-slate-200 shadow-soft p-4 sm:p-5">

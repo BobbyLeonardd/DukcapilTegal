@@ -114,7 +114,7 @@ section('Endpoint publik');
   ok('GET /kelurahan hidup & 27 baris', kel.status === 200 && kelList.length === 27, `status=${kel.status} n=${kelList.length}`);
   ok('kelurahan tidak duplikat', new Set(kelList.map((k) => `${k.kecamatan_id}|${k.nama}`)).size === kelList.length);
   const lay = await req('GET', '/layanan');
-  ok('GET /layanan hidup (16 kategori, 31 sub)', lay.status === 200 && lay.data.kategori.length === 16 && lay.data.sub.length === 31, `status=${lay.status}`);
+  ok('GET /layanan hidup (17 kategori, 32 sub)', lay.status === 200 && lay.data.kategori.length === 17 && lay.data.sub.length === 32, `status=${lay.status}`);
   const subId = lay.data.sub[0].id;
   const satuSub = await req('GET', `/layanan/sub/${subId}`);
   ok('GET /layanan/sub/:id hidup', satuSub.status === 200, `status=${satuSub.status}`);

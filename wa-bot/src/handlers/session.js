@@ -29,6 +29,10 @@ const DEFAULT_STATE = {
   nomor_antrean: null,
   uploaded_docs: [],
   awaiting_rating: null,
+  // Layanan dengan field isian tambahan (mis. HPL): daftar field + jawabannya, diisi sebelum NIK.
+  _fields: undefined,
+  _fieldValues: undefined,
+  data_tambahan: null,
 };
 
 const cache = new Map();

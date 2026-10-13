@@ -42,6 +42,11 @@ const ADDED_COLUMNS = [
   ['pengajuan', 'lokasi_id', 'INTEGER REFERENCES lokasi_layanan(id)'],
   // When the rating was given (not updated_at, which drifts on later status changes).
   ['pengajuan', 'rated_at', 'TEXT'],
+  // Field isian tambahan per layanan (JSON) + penanda pengelola khusus Superadmin.
+  ['sub_layanan', 'field_tambahan_json', 'TEXT'],
+  ['sub_layanan', 'khusus_superadmin', 'INTEGER NOT NULL DEFAULT 0'],
+  // Jawaban field tambahan untuk satu tiket (JSON object).
+  ['pengajuan', 'data_tambahan', 'TEXT'],
   // When the password last changed — tokens issued before this moment are rejected.
   ['petugas', 'password_changed_at', 'TEXT'],
 ];

@@ -53,6 +53,25 @@ function argNomor(text) {
 
 // Persyaratan layanan disimpan sebagai JSON di DB. Bila field itu rusak, JSON.parse dulu membuat
 // handler melempar dan warga tidak dapat balasan sama sekali — kembalikan daftar kosong saja.
+// Field isian tambahan per layanan (sub_layanan.field_tambahan_json). Rusak/kosong -> daftar kosong,
+// supaya layanan biasa tidak pernah gagal hanya karena kolom JSON ini bermasalah.
+function parseFieldTambahan(json) {
+  try {
+    const v = JSON.parse(json || 'null');
+    if (!Array.isArray(v)) return [];
+    return v.filter((f) => f && typeof f.key === 'string' && typeof f.label === 'string');
+  } catch {
+    return [];
+  }
+}
+
+// Petunjuk format per tipe field — dipakai di prompt maupun pesan galat.
+function labelFieldTipe(f) {
+  if (f.tipe === 'nik') return '16 digit angka';
+  if (f.tipe === 'nama') return 'huruf, tanpa angka';
+  return 'teks bebas';
+}
+
 function parsePersyaratan(json) {
   try {
     const v = JSON.parse(json || '[]');
@@ -230,6 +249,9 @@ export async function handleMessage(sock, msg) {
     case 'browse_syarat_sub':
       return handleBrowseSyaratSub(sock, jid, text);
 
+    case 'input_field_tambahan':
+      return handleInputFieldTambahan(sock, jid, text);
+
     case 'input_nik':
       return handleInputNik(sock, jid, text);
 
@@ -308,6 +330,7 @@ function labelLangkah(step) {
     pilih_kecamatan: 'memilih lokasi pelayanan',
     pilih_kategori: 'memilih kategori layanan',
     pilih_sub: 'memilih jenis layanan',
+    input_field_tambahan: 'mengisi data tambahan layanan',
     input_nik: 'mengisi NIK',
     input_nama: 'mengisi nama',
     konfirmasi_nik: 'mengonfirmasi data pemohon',
@@ -484,18 +507,81 @@ async function handlePilihSub(sock, jid, text) {
     });
   }
 
+  // Layanan tertentu (mis. HPL) meminta data terstruktur tambahan SEBELUM NIK pemohon.
+  const fieldTambahan = parseFieldTambahan(sub.field_tambahan_json);
+
   updateSession(jid, {
     sub_layanan_id: sub.id,
     sub_layanan_nama: sub.nama,
     persyaratan,
     _subs: undefined,
+    _fields: fieldTambahan.length ? fieldTambahan : undefined,
+    _fieldValues: undefined,
+    data_tambahan: null,
   });
-  setStep(jid, 'input_nik');
+  setStep(jid, fieldTambahan.length ? 'input_field_tambahan' : 'input_nik');
 
   const docList = persyaratan.map((d, i) => `• ${i + 1}. ${d}`).join('\n');
   const hadir = sub.catatan_hadir ? `\nCatatan: ${sub.catatan_hadir}\n` : '';
-  await sock.sendMessage(jid, {
-    text: `📄 ${session.kategori_nama} - ${sub.nama}\n\nDokumen wajib:\n${docList}\n${hadir}\n🧾 Masukkan NIK (16 digit angka):\n\nKetik *KEMBALI* untuk memilih jenis layanan lain. Ketik *MENU* untuk menu utama.`,
+  const header = `📄 ${session.kategori_nama} - ${sub.nama}\n\nDokumen wajib:\n${docList}\n${hadir}`;
+  if (fieldTambahan.length) {
+    await sock.sendMessage(jid, {
+      text: `${header}\n🧾 Lengkapi data berikut terlebih dahulu (${fieldTambahan.length} data).\n\nMasukkan *${fieldTambahan[0].label}* (${labelFieldTipe(fieldTambahan[0])}):\n\nKetik *KEMBALI* untuk memilih jenis layanan lain. Ketik *MENU* untuk menu utama.`,
+    });
+  } else {
+    await sock.sendMessage(jid, {
+      text: `${header}\n🧾 Masukkan NIK (16 digit angka):\n\nKetik *KEMBALI* untuk memilih jenis layanan lain. Ketik *MENU* untuk menu utama.`,
+    });
+  }
+}
+
+// Isi field tambahan satu per satu. Satu pesan = satu field, supaya warga tidak perlu menulis
+// format gabungan dan salah tulis bisa ditolak di tempat (bukan setelah semua data masuk).
+async function handleInputFieldTambahan(sock, jid, text) {
+  const session = getSession(jid);
+  const fields = Array.isArray(session._fields) ? session._fields : [];
+  const values = session._fieldValues || {};
+  const sisa = fields.filter((f) => values[f.key] === undefined);
+
+  // Sesi tertinggal tanpa definisi field (bot restart / bug lupa reset): jangan tahan warga,
+  // lanjut saja ke tahap NIK.
+  if (!fields.length || !sisa.length) {
+    setStep(jid, 'input_nik');
+    return sock.sendMessage(jid, { text: '🧾 Masukkan NIK (16 digit angka):' });
+  }
+
+  const f = sisa[0];
+  const raw = text.trim().replace(/\s+/g, ' ');
+  if (!raw) {
+    return sock.sendMessage(jid, { text: `⚠️ *${f.label}* tidak boleh kosong. Silakan isi kembali:` });
+  }
+  if (f.tipe === 'nik' && !/^\d{16}$/.test(raw)) {
+    return sock.sendMessage(jid, { text: `⚠️ ${f.label} harus 16 digit angka. Silakan coba lagi:` });
+  }
+  if (f.tipe === 'nama' && (raw.length < 3 || raw.length > 60 || !/^[A-Za-z.,'\s-]+$/.test(raw))) {
+    return sock.sendMessage(jid, { text: `⚠️ ${f.label} harus 3-60 karakter huruf (tanpa angka atau gelar). Contoh: Siti Aminah\n\nSilakan coba lagi:` });
+  }
+  if (f.tipe === 'teks' && (raw.length < 3 || raw.length > 120)) {
+    return sock.sendMessage(jid, { text: `⚠️ ${f.label} harus 3-120 karakter. Silakan coba lagi:` });
+  }
+
+  const baru = { ...values, [f.key]: raw };
+  const sisaSetelah = fields.filter((x) => baru[x.key] === undefined);
+
+  if (sisaSetelah.length) {
+    updateSession(jid, { _fieldValues: baru });
+    const berikut = sisaSetelah[0];
+    const nomor = fields.length - sisaSetelah.length + 1;
+    return sock.sendMessage(jid, {
+      text: `✅ ${f.label} tersimpan.\n\n🧾 Data ${nomor} dari ${fields.length}\n\nMasukkan *${berikut.label}* (${labelFieldTipe(berikut)}):`,
+    });
+  }
+
+  updateSession(jid, { data_tambahan: baru, _fieldValues: undefined });
+  setStep(jid, 'input_nik');
+  const ringkas = fields.map((x) => `• ${x.label}: ${baru[x.key]}`).join('\n');
+  return sock.sendMessage(jid, {
+    text: `✅ Data tambahan lengkap:\n${ringkas}\n\n🧾 Masukkan NIK PEMOHON (16 digit angka):\n\nKetik *MENU* untuk menu utama.`,
   });
 }
 
@@ -526,8 +612,18 @@ async function handleInputNama(sock, jid, text) {
   setStep(jid, 'konfirmasi_nik');
 
   const lokasiLabel = session.lokasi_nama ? `Lokasi: ${session.lokasi_nama} (Jemput Bola)` : `Kecamatan: ${session.kecamatan_nama}`;
+  // Data tambahan ikut ditampilkan: warga harus bisa memeriksa NIK ibu/ayah dan fasyankes sebelum
+  // tiket terbit — setelah tiket dibuat, memperbaikinya butuh petugas.
+  const dataTambahanTeks = session.data_tambahan
+    ? `\n${Object.entries(session.data_tambahan)
+        .map(([k, v]) => {
+          const def = (session._fields || []).find((x) => x.key === k);
+          return `• ${def ? def.label : k}: ${v}`;
+        })
+        .join('\n')}`
+    : '';
   await sock.sendMessage(jid, {
-    text: `🔎 Mohon periksa kembali sebelum melanjutkan:\n\n${lokasiLabel}\nLayanan: ${session.kategori_nama} - ${session.sub_layanan_nama}\nNIK: ${session._pendingNik}\nNama: ${nama}\n\nKetik *YA* untuk melanjutkan dan membuat nomor antrean.\nKetik *ULANGI* untuk mengisi ulang NIK dan nama.\nKetik *KEMBALI* untuk memilih layanan lain.\nKetik *MENU* untuk menu utama.`,
+    text: `🔎 Mohon periksa kembali sebelum melanjutkan:\n\n${lokasiLabel}\nLayanan: ${session.kategori_nama} - ${session.sub_layanan_nama}\nNIK: ${session._pendingNik}\nNama: ${nama}${dataTambahanTeks}\n\nKetik *YA* untuk melanjutkan dan membuat nomor antrean.\nKetik *ULANGI* untuk mengisi ulang NIK dan nama.\nKetik *KEMBALI* untuk memilih layanan lain.\nKetik *MENU* untuk menu utama.`,
   });
 }
 
@@ -561,6 +657,9 @@ async function handleKonfirmasiNik(sock, jid, text) {
         no_wa: resolveWargaNo(jid),
         kecamatan_id: session.kecamatan_id,
         lokasi_id: session.lokasi_id || null,
+        // Layanan berfield tambahan (mis. HPL) mengirim jawabannya sekalian; backend memvalidasi
+        // ulang terhadap definisi field di DB, jadi bot tidak bisa jadi satu-satunya penjaga.
+        data_tambahan: session.data_tambahan || null,
       });
 
       if (res && res.error) {
@@ -665,6 +764,17 @@ async function handleBack(sock, jid, session) {
       return sock.sendMessage(jid, {
         text: `📄 Persyaratan Layanan
 📋 Pilih kategori:\n${list}\n\nKetik nomor kategori. Ketik MENU untuk menu utama.`,
+      });
+    }
+
+    case 'input_field_tambahan': {
+      // Isi ulang data tambahan dari awal; pilihan lokasi/kategori/layanan dipertahankan.
+      const fields = Array.isArray(session._fields) ? session._fields : [];
+      if (!fields.length) return sendWelcome(sock, jid);
+      updateSession(jid, { _fieldValues: undefined });
+      setStep(jid, 'input_field_tambahan');
+      return sock.sendMessage(jid, {
+        text: `🔁 Mengisi ulang data tambahan.\n\nMasukkan *${fields[0].label}* (${labelFieldTipe(fields[0])}):`,
       });
     }
 

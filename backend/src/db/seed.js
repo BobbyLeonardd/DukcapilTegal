@@ -115,6 +115,7 @@ const kategoriData = [
   [14, 'Perubahan Nama', 'Pencatatan perubahan nama', 'text', 14],
   [15, 'Peristiwa Penting Lainnya', 'Pencatatan peristiwa penting selain kelahiran, kematian, perkawinan, dan perceraian', 'file-text', 15],
   [16, 'Keterangan Kependudukan', 'Biodata dan surat keterangan kependudukan', 'file', 16],
+  [17, 'HPL (Hari Perkiraan Lahir)', 'Pencatatan Hari Perkiraan Lahir untuk pengurusan cuti melahirkan', 'baby', 17],
 ];
 
 const insertKategori = db.prepare(
@@ -187,6 +188,9 @@ const subLayananData = [
   // Keterangan kependudukan
   [30, 16, 'Biodata Penduduk', JSON.stringify(['KTP-el', 'Kartu Keluarga']), 'F-1.01', 10],
   [31, 16, 'Surat Keterangan Kependudukan', JSON.stringify(['KTP-el atau surat keterangan pengganti', 'Kartu Keluarga', 'Surat pengantar kelurahan']), null, 15],
+
+  // HPL — hanya dikelola Superadmin; butuh data terstruktur tambahan (lihat HPL_FIELDS).
+  [32, 17, 'Pencatatan HPL (Hari Perkiraan Lahir)', JSON.stringify(['Buku Nikah / Akta Perkawinan', 'Kartu Keluarga (KK)']), 'F-2.01', 15],
 ];
 
 const insertSubLayanan = db.prepare(
@@ -206,6 +210,19 @@ KANTOR_PUSAT_SUB_LAYANAN.forEach((id) => setLokasiPusat.run(id));
 // Catatan kehadiran warga: layanan yang mengharuskan warga datang ke TPDK untuk foto/biometrik
 // (KTP-el baru, KTP rusak, KIA baru), dan layanan yang cukup diambil tanpa rekam ulang
 // (KTP hilang, KIA hilang/rusak). Bot menampilkan catatan ini saat warga memilih layanan.
+// Layanan HPL: field isian tambahan di luar NIK/nama pemohon. Definisi ini yang dibaca bot untuk
+// menanyakan satu per satu dan backend untuk memvalidasi, jadi keduanya tidak bisa lepas sinkron.
+const HPL_FIELDS = [
+  { key: 'nik_ibu', label: 'NIK Ibu', tipe: 'nik', wajib: true },
+  { key: 'nama_ibu', label: 'Nama Ibu', tipe: 'nama', wajib: true },
+  { key: 'nik_ayah', label: 'NIK Ayah', tipe: 'nik', wajib: true },
+  { key: 'nama_ayah', label: 'Nama Ayah', tipe: 'nama', wajib: true },
+  { key: 'nama_fasyankes', label: 'Nama Fasilitas Kesehatan', tipe: 'teks', wajib: true },
+  { key: 'alamat_fasyankes', label: 'Alamat Fasilitas Kesehatan', tipe: 'teks', wajib: true },
+];
+db.prepare('UPDATE sub_layanan SET field_tambahan_json = ?, khusus_superadmin = 1 WHERE id = 32')
+  .run(JSON.stringify(HPL_FIELDS));
+
 const setCatatanHadir = db.prepare('UPDATE sub_layanan SET catatan_hadir = ? WHERE id = ?');
 const catatanHadir = {
   1: '⚠️ WAJIB HADIR: Pemohon wajib datang ke TPDK untuk sesi perekaman biometrik (foto wajah, iris mata, sidik jari).',

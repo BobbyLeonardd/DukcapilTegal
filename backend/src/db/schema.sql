@@ -76,6 +76,13 @@ CREATE TABLE IF NOT EXISTS sub_layanan (
   -- Catatan kehadiran warga: layanan tertentu (mis. KTP-el baru/cetak ulang) mengharuskan warga
   -- datang ke TPDK untuk foto/biometrik; layanan lain cukup ambil berkas. Bot menampilkan ini.
   catatan_hadir TEXT,
+  -- Field isian tambahan layanan (JSON array of {key,label,tipe,wajib}). Dipakai layanan yang
+  -- butuh data terstruktur di luar NIK/nama pemohon, mis. HPL: NIK & nama ibu dan ayah,
+  -- serta nama dan alamat fasilitas kesehatan. NULL untuk layanan biasa.
+  field_tambahan_json TEXT,
+  -- 1 = tiket layanan ini HANYA dikelola Superadmin. Petugas kecamatan tidak melihatnya di
+  -- antrean dan tidak dapat memverifikasi/memprosesnya.
+  khusus_superadmin INTEGER NOT NULL DEFAULT 0,
   created_at TEXT DEFAULT (datetime('now', '+7 hours')),
   FOREIGN KEY (kategori_id) REFERENCES kategori_layanan(id)
 );
@@ -105,6 +112,8 @@ CREATE TABLE IF NOT EXISTS pengajuan (
   -- (DIAMBIL) cannot shift the rating to another day. Backfilled from updated_at for legacy rows.
   rated_at TEXT,
   lokasi_id INTEGER,
+  -- Jawaban field tambahan layanan (JSON object {key: value}). NULL untuk layanan biasa.
+  data_tambahan TEXT,
   created_at TEXT DEFAULT (datetime('now', '+7 hours')),
   updated_at TEXT DEFAULT (datetime('now', '+7 hours')),
   finalized_at TEXT,
