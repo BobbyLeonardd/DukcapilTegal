@@ -95,6 +95,22 @@ export const STATUS_CONFIG = {
   },
 };
 
+// Baris riwayat berjenis AKSI (bukan status pengajuan). Dipakai Timeline supaya nilainya
+// tampil sebagai kalimat, bukan kode mentah. Nilai-nilainya ditulis backend ke kolom
+// riwayat_status.status, jadi menambah jenis baru tidak mengubah skema database.
+export const AKSI_TIMELINE = {
+  PESAN_PETUGAS: {
+    label: 'Pesan Petugas ke Warga',
+    dot: 'bg-sky-500',
+    badge: 'bg-sky-50 text-sky-700 border-sky-200',
+  },
+  RATING_DIISI: {
+    label: 'Penilaian Warga',
+    dot: 'bg-amber-500',
+    badge: 'bg-amber-50 text-amber-800 border-amber-200',
+  },
+};
+
 export const QUICK_REJECT_REASONS = [
   'Foto dokumen buram atau tidak terbaca jelas',
   'Berkas persyaratan belum lengkap (kurang formulir pendukung)',

@@ -5,7 +5,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { useToast } from '@/components/toast';
 import { apiFetch, getFileUrl } from '@/lib/api';
 import { useAutoSync } from '@/lib/use-auto-sync';
-import { STATUS_CONFIG, formatDate, formatFileSize, formatRelativeTime, QUICK_REJECT_REASONS, ratingStars } from '@/lib/utils';
+import { STATUS_CONFIG, AKSI_TIMELINE, formatDate, formatFileSize, formatRelativeTime, QUICK_REJECT_REASONS, ratingStars } from '@/lib/utils';
 import {
   ArrowLeft,
   CheckCircle,
@@ -53,6 +53,11 @@ function DetailContent() {
   const [activeDocIdx, setActiveDocIdx] = useState(0);
   const [zoomLevel, setZoomLevel] = useState(1);
   const [rotation, setRotation] = useState(0);
+  // Modal pesan ke warga (dikirim lewat nomor bot, bukan nomor pribadi petugas).
+  const [showPesan, setShowPesan] = useState(false);
+  const [pesanTeks, setPesanTeks] = useState('');
+  const [templates, setTemplates] = useState([]);
+  const [pesanLoading, setPesanLoading] = useState(false);
 
   const loadDetail = useCallback(async (initial = false) => {
     if (initial) {
@@ -84,7 +89,53 @@ function DetailContent() {
     loadDetail(true);
   }, [id, loadDetail]);
 
-  useAutoSync(() => loadDetail(false), 10_000, actionLoading || Boolean(confirm) || showReject || loadStatus === 404 || loadStatus === 403);
+  useAutoSync(() => loadDetail(false), 10_000, actionLoading || Boolean(confirm) || showReject || showPesan || loadStatus === 404 || loadStatus === 403);
+
+  // Template pesan diambil sekali saat modal dibuka. Isi placeholder {nama} dan {nomor} diisi
+  // di sisi klien supaya petugas melihat kalimat utuh dan bisa langsung mengeditnya.
+  async function openPesan() {
+    setShowPesan(true);
+    setPesanTeks('');
+    if (templates.length) return;
+    try {
+      const res = await apiFetch('/pengajuan/template-pesan');
+      setTemplates(res.data || []);
+    } catch (e) {
+      console.error('[Detail] Gagal memuat template pesan:', e);
+      toast.error('Gagal memuat template pesan');
+    }
+  }
+
+  function pakaiTemplate(t) {
+    const isi = String(t.teks || '')
+      .replaceAll('{nama}', data?.nama_input || 'Bapak/Ibu')
+      .replaceAll('{nomor}', data?.nomor_antrean || '');
+    setPesanTeks(isi);
+  }
+
+  async function kirimPesan() {
+    const teks = pesanTeks.trim();
+    if (teks.length < 5) {
+      toast.error('Pesan terlalu pendek (minimal 5 karakter)');
+      return;
+    }
+    setPesanLoading(true);
+    try {
+      await apiFetch(`/pengajuan/${id}/pesan`, {
+        method: 'POST',
+        body: JSON.stringify({ pesan: teks }),
+      });
+      toast.success('Pesan dikirim ke warga melalui nomor resmi Disdukcapil');
+      setShowPesan(false);
+      setPesanTeks('');
+      loadDetail(false);
+    } catch (e) {
+      console.error('[Detail] Gagal mengirim pesan:', e);
+      toast.error(e.message || 'Gagal mengirim pesan');
+    } finally {
+      setPesanLoading(false);
+    }
+  }
 
   function requestAction(action, body = {}, meta = {}) {
     setConfirm({
@@ -296,17 +347,25 @@ function DetailContent() {
           </div>
         </div>
 
-        {/* Direct WhatsApp Contact */}
-        {/^62\d{8,14}$/.test(String(data.no_wa || '').replace(/\D/g, '')) && (
-          <a
-                  href={`https://wa.me/${data.no_wa.replace(/\D/g, '')}?text=Yth.%20Bapak%2FIbu%20${encodeURIComponent(data.nama_input || '')}%2C%20petugas%20Disdukcapil%20Kota%20Tegal%20terkait%20antrean%20${data.nomor_antrean}...`}
-            target="_blank"
-            rel="noopener noreferrer"
+        {/* Kontak pemohon — pesan dikirim lewat NOMOR BOT Disdukcapil, bukan nomor pribadi
+            petugas, dan tercatat di Timeline pengajuan. Hanya muncul bila nomor warga sudah
+            terverifikasi; kalau belum, antrean notifikasi akan menahan pesannya. */}
+        {/^62\d{8,14}$/.test(String(data.no_wa || '').replace(/\D/g, '')) ? (
+          <button
+            type="button"
+            onClick={openPesan}
             className="btn-secondary text-xs py-1.5 px-3 text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50 border-emerald-200 self-start sm:self-auto"
           >
             <MessageCircle size={14} />
-            <span>Hubungi Pemohon (WhatsApp)</span>
-          </a>
+            <span>Kirim Pesan ke Pemohon</span>
+          </button>
+        ) : (
+          <span
+            className="text-[11px] text-slate-500 italic self-start sm:self-auto"
+            title="Nomor pemohon belum terverifikasi sistem, pesan belum dapat dikirim"
+          >
+            Nomor pemohon belum terverifikasi
+          </span>
         )}
       </div>
 
@@ -849,7 +908,9 @@ function DetailContent() {
             </h3>
             <div className="space-y-3">
               {data.riwayat?.map((r, i) => {
-                const rsc = STATUS_CONFIG[r.status] || {};
+                // Baris aksi (mis. PESAN_PETUGAS) tidak ada di STATUS_CONFIG — pakai peta aksi
+                // supaya label & warnanya jelas, bukan kode mentah.
+                const rsc = STATUS_CONFIG[r.status] || AKSI_TIMELINE[r.status] || {};
                 return (
                   <div key={r.id} className="flex gap-2.5">
                     <div className="flex flex-col items-center">
@@ -892,6 +953,110 @@ function DetailContent() {
         onConfirm={executeAction}
         onCancel={() => setConfirm(null)}
       />
+      {/* Modal Pesan ke Pemohon — dikirim lewat nomor bot Disdukcapil, bukan nomor petugas */}
+      {showPesan && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity"
+            onClick={pesanLoading ? undefined : () => setShowPesan(false)}
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pesan-dialog-title"
+            className="relative bg-white rounded-xl border border-slate-200 shadow-soft-lg w-full max-w-lg p-5 animate-toast-in max-h-[90dvh] overflow-y-auto"
+          >
+            <div className="flex items-start gap-3 pb-3 mb-3 border-b border-slate-100">
+              <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center shrink-0">
+                <MessageCircle size={18} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3 id="pesan-dialog-title" className="text-sm font-bold text-slate-900">
+                  Kirim Pesan ke Pemohon
+                </h3>
+                <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                  Pesan dikirim dari nomor resmi Disdukcapil (bot), bukan nomor pribadi Anda, dan
+                  tercatat di Timeline pengajuan.
+                </p>
+              </div>
+            </div>
+
+            {/* Template siap pakai */}
+            {templates.length > 0 && (
+              <div className="mb-3">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1.5">
+                  Template Pesan
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {templates.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => pakaiTemplate(t)}
+                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-700 hover:bg-accent hover:text-white hover:border-accent transition-soft cursor-pointer"
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="mb-3">
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  Isi Pesan
+                </span>
+                <span className={`text-[10px] font-mono ${pesanTeks.length > 500 ? 'text-rose-600 font-bold' : 'text-slate-500'}`}>
+                  {pesanTeks.length}/500
+                </span>
+              </div>
+              <textarea
+                value={pesanTeks}
+                onChange={(e) => setPesanTeks(e.target.value)}
+                rows={7}
+                placeholder="Pilih template di atas lalu sesuaikan, atau tulis pesan sendiri..."
+                className="w-full p-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 leading-relaxed focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-900 transition-soft placeholder:text-slate-500 resize-y"
+              />
+              <p className="text-[10px] text-slate-500 mt-1.5 leading-relaxed">
+                Balasan warga TIDAK masuk ke dashboard ini — bot melayani balasan tersebut sebagai
+                pesan biasa. Sertakan perintah bot di dalam kalimat (mis. ketik ULANG {data?.nomor_antrean})
+                agar warga langsung diarahkan ke langkah yang benar.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setShowPesan(false)}
+                disabled={pesanLoading}
+                className="btn-ghost text-xs"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={kirimPesan}
+                disabled={pesanLoading || pesanTeks.trim().length < 5 || pesanTeks.length > 500}
+                className="btn-primary text-xs disabled:opacity-40"
+              >
+                {pesanLoading ? (
+                  <>
+                    <Loader2 size={13} className="animate-spin" />
+                    <span>Mengirim...</span>
+                  </>
+                ) : (
+                  <>
+                    <MessageCircle size={13} />
+                    <span>Kirim via Nomor Bot</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }

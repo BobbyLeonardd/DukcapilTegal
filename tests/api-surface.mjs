@@ -535,6 +535,89 @@ section('Titik layanan & jemput bola (/api/lokasi)');
   );
 }
 
+
+// ============================================================ Pesan petugas via nomor bot
+// Pesan petugas TIDAK dikirim langsung: masuk antrean notifikasi (dikirim bot dari nomor
+// resmi) dan meninggalkan baris audit PESAN_PETUGAS yang tampil di Timeline pengajuan.
+{
+  section('Pesan petugas (nomor bot)');
+  const tpl = await req('GET', '/pengajuan/template-pesan', { token: tbToken });
+  ok('GET /pengajuan/template-pesan → 200', tpl.status === 200 && Array.isArray(tpl.data?.data), `status=${tpl.status}`);
+  ok('template punya id, label, dan teks', (tpl.data?.data || []).every((t) => t.id && t.label && t.teks));
+  ok(
+    'semua template memuat placeholder {nama} & {nomor}',
+    (tpl.data?.data || []).every((t) => t.teks.includes('{nama}') && t.teks.includes('{nomor}'))
+  );
+
+  const tplNoToken = await req('GET', '/pengajuan/template-pesan', {});
+  ok('template tanpa token → 401', tplNoToken.status === 401, `status=${tplNoToken.status}`);
+
+  // Tiket uji dibuat lewat endpoint bot (jalur nyata) dengan nomor palsu berawalan 6299.
+  const waUji = `6299${String(Date.now()).slice(-9)}`;
+  const buat = await req('POST', '/bot/pengajuan', {
+    key: KEY,
+    body: {
+      kategori_id: 1,
+      sub_layanan_id: 1,
+      nik_input: '3376010101800077',
+      nama_input: 'Uji Pesan',
+      no_wa: waUji,
+      kecamatan_id: 1,
+    },
+  });
+  const idUji = buat.data?.id;
+  const nomorUji = buat.data?.nomor_antrean;
+  ok('tiket uji pesan dibuat', buat.status === 200 && Boolean(idUji), `status=${buat.status}`);
+
+  const pendek = await req('POST', `/pengajuan/${idUji}/pesan`, { token: tbToken, body: { pesan: 'ok' } });
+  ok('pesan terlalu pendek → 400', pendek.status === 400, `status=${pendek.status}`);
+
+  const kepanjangan = await req('POST', `/pengajuan/${idUji}/pesan`, { token: tbToken, body: { pesan: 'x'.repeat(501) } });
+  ok('pesan > 500 karakter → 400', kepanjangan.status === 400, `status=${kepanjangan.status}`);
+
+  const telanjang = await req('POST', `/pengajuan/${idUji}/pesan`, { token: tbToken, body: { pesan: 'MENU' } });
+  ok('pesan yang HANYA berisi perintah bot → 400', telanjang.status === 400, `status=${telanjang.status}`);
+
+  const perintahArg = await req('POST', `/pengajuan/${idUji}/pesan`, { token: tbToken, body: { pesan: 'ULANG MPP-001' } });
+  ok('pesan yang hanya "ULANG <nomor>" → 400', perintahArg.status === 400, `status=${perintahArg.status}`);
+
+  const tanpaToken = await req('POST', `/pengajuan/${idUji}/pesan`, { body: { pesan: 'halo bapak' } });
+  ok('kirim pesan tanpa token → 401', tanpaToken.status === 401, `status=${tanpaToken.status}`);
+
+  // Tiket wilayah lain tidak boleh dikirimi pesan oleh petugas MPP (scope wilayah).
+  const lintas = await req('POST', '/pengajuan/9/pesan', { token: tbToken, body: { pesan: 'pesan lintas wilayah' } });
+  ok('petugas mengirim ke tiket wilayah lain → 403', lintas.status === 403, `status=${lintas.status}`);
+
+  // Perintah bot di TENGAH kalimat justru yang dianjurkan — harus lolos.
+  const isi = 'Yth. Bapak/Ibu, dokumen pengajuan belum lengkap. Ketik LANJUT untuk melanjutkan.';
+  const kirim = await req('POST', `/pengajuan/${idUji}/pesan`, { token: tbToken, body: { pesan: isi } });
+  ok('kirim pesan valid (perintah di tengah kalimat) → 200', kirim.status === 200, `status=${kirim.status}`);
+
+  // Bukti 1: pesannya benar-benar masuk antrean kirim bot (bukan dikirim langsung).
+  const antrean = await req('GET', '/bot/notifications', { key: KEY });
+  const barisAntrean = (antrean.data?.data || []).filter((n) => n.pengajuan_id === idUji);
+  ok(
+    'pesan masuk antrean notifikasi bot (bukan dikirim langsung)',
+    barisAntrean.length === 1 && barisAntrean[0].message === isi,
+    `n=${barisAntrean.length}`
+  );
+
+  // Bukti 2: Timeline menampilkan baris audit, dan menyembunyikan baris NOTIF_*.
+  const detail = await req('GET', `/pengajuan/${idUji}`, { token: tbToken });
+  const riwayat = detail.data?.riwayat || [];
+  const audit = riwayat.filter((r) => r.status === 'PESAN_PETUGAS');
+  ok('Timeline menampilkan PESAN_PETUGAS', audit.length === 1 && audit[0].catatan === isi, `n=${audit.length}`);
+  ok('baris audit tercatat atas nama petugas', audit[0]?.actor_type === 'petugas', String(audit[0]?.actor_type));
+  ok(
+    'Timeline menyembunyikan baris NOTIF_*',
+    !riwayat.some((r) => String(r.status).startsWith('NOTIF_')),
+    riwayat.map((r) => r.status).join(',')
+  );
+
+  // Bersihkan tiket uji supaya antrean notifikasi tidak menumpuk di DB uji.
+  await req('POST', `/bot/pengajuan/${nomorUji}/cancel`, { key: KEY, body: { no_wa: waUji } });
+}
+
 // ============================================================ HASIL
 
 console.log(`\n${'='.repeat(60)}`);

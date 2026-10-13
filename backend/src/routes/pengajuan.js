@@ -5,6 +5,7 @@ import { authMiddleware, getKecamatanFilter, requireKecamatanScope } from '../mi
 import { botApiKeyMiddleware } from '../middleware/botAuth.js';
 import { updatePengajuanStatus, addRiwayat, markDiproses, OPEN_STATUSES } from '../services/pengajuanService.js';
 import { queueNotification, getNotificationHealth } from '../services/waNotify.js';
+import { queuePesanPetugas } from '../services/pesanPetugas.js';
 
 const router = Router();
 
@@ -287,6 +288,13 @@ router.get('/', authMiddleware, requireKecamatanScope, (req, res) => {
   res.json({ data: rows, total, page, limit });
 });
 
+// Template daftar untuk dashboard. Isi placeholder diisi di sisi klien (petugas bisa mengedit
+// hasilnya) — backend tidak mengirim data warga lewat endpoint ini.
+// Didaftarkan SEBELUM '/:id' supaya "template-pesan" tidak tertangkap sebagai id.
+router.get('/template-pesan', authMiddleware, (req, res) => {
+  res.json({ data: TEMPLATE_PESAN });
+});
+
 // Detail pengajuan
 router.get('/:id', authMiddleware, (req, res) => {
   const db = getDb();
@@ -503,6 +511,99 @@ router.patch('/:id/batalkan', authMiddleware, requireKecamatanScope, (req, res) 
   })();
 
   res.json({ status: 'CANCELED' });
+});
+
+// Kirim pesan bebas dari petugas ke warga — DIKIRIM LEWAT NOMOR BOT, bukan nomor pribadi
+// petugas. Pesannya masuk antrean notifikasi yang sudah ada (retry, cap percobaan, anti dobel
+// kirim) dan sekaligus meninggalkan jejak audit yang tampil di Timeline pengajuan.
+//
+// Satu arah: warga yang membalas akan dilayani state machine bot seperti pesan biasa (bukan
+// diteruskan ke petugas). Karena itu template mengarahkan warga mengetik perintah bot.
+const pesanLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 20,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Batas 20 pesan per jam tercapai. Coba lagi nanti.' },
+});
+
+// Perintah bot yang berdiri SENDIRI. Pesan keluar TIDAK diproses state machine bot, jadi ini
+// bukan soal bot mengacak sesi warga: masalahnya pesan seperti ini sampai ke warga sebagai
+// perintah telanjang dari nomor bot — membingungkan, dan tidak menjelaskan apa pun.
+// Perintah di TENGAH kalimat tetap boleh (justru dianjurkan, mis. "ketik ULANG MPP-001").
+const PERINTAH_BOT = ['MENU', 'HALO', 'HI', 'BANTUAN', 'KEMBALI', 'BATALKAN', 'SYARAT', 'INFO', 'SELESAI'];
+const PERINTAH_BERARGUMEN = /^(ULANG|STATUS|ANTREAN|ANTRIAN|LANJUT|BATAL)\s+\S+$/i;
+
+function validasiPesanPetugas(teks) {
+  const pesan = String(teks || '').trim();
+  if (pesan.length < 5) return { error: 'Pesan terlalu pendek (minimal 5 karakter)' };
+  if (pesan.length > 500) return { error: 'Pesan terlalu panjang (maksimal 500 karakter)' };
+  const upper = pesan.toUpperCase();
+  if (PERINTAH_BOT.includes(upper)) {
+    return { error: `Pesan hanya berisi perintah bot (${upper}) dan tidak menjelaskan apa pun ke warga. Tulis kalimat lengkapnya.` };
+  }
+  if (PERINTAH_BERARGUMEN.test(pesan)) {
+    return { error: 'Pesan hanya berisi perintah bot. Tulis kalimat lengkapnya, mis. "Ketik ULANG MPP-001 untuk mengunggah ulang".' };
+  }
+  return { pesan };
+}
+
+// Daftar template siap pakai (disimpan di kode — sengaja TIDAK di DB supaya skema akademik
+// tidak berubah). Petugas memilih template lalu mengeditnya sebelum kirim.
+const TEMPLATE_PESAN = [
+  {
+    id: 'dokumen_blur',
+    label: 'Dokumen buram / tidak terbaca',
+    teks: 'Yth. Bapak/Ibu {nama}, dokumen yang Anda kirim kurang terbaca (buram). Mohon kirim ulang dengan foto yang lebih jelas. Ketik ULANG {nomor} untuk mengunggah ulang.',
+  },
+  {
+    id: 'dokumen_kurang',
+    label: 'Dokumen belum lengkap',
+    teks: 'Yth. Bapak/Ibu {nama}, pengajuan {nomor} belum lengkap karena masih ada dokumen yang belum diterima. Ketik LANJUT {nomor} untuk melanjutkan pengunggahan.',
+  },
+  {
+    id: 'berkas_ditolak',
+    label: 'Berkas ditolak, perlu perbaikan',
+    teks: 'Yth. Bapak/Ibu {nama}, berkas pengajuan {nomor} belum dapat kami proses karena belum sesuai. Mohon periksa kembali dan kirim ulang. Ketik ULANG {nomor} untuk mengunggah dokumen pengganti.',
+  },
+  {
+    id: 'siap_diambil',
+    label: 'Dokumen siap diambil',
+    teks: 'Yth. Bapak/Ibu {nama}, dokumen pengajuan {nomor} sudah selesai dan siap diambil. Mohon membawa dokumen persyaratan asli saat pengambilan. Ketik STATUS {nomor} untuk melihat status terkini.',
+  },
+  {
+    id: 'wajib_hadir',
+    label: 'Perlu hadir untuk perekaman',
+    teks: 'Yth. Bapak/Ibu {nama}, pengajuan {nomor} memerlukan kehadiran Anda di loket untuk sesi perekaman biometrik. Mohon membawa dokumen persyaratan asli. Ketik STATUS {nomor} untuk melihat status terkini.',
+  },
+  {
+    id: 'menunggu',
+    label: 'Sedang dalam proses',
+    teks: 'Yth. Bapak/Ibu {nama}, pengajuan {nomor} sedang kami proses. Kami akan mengabari kembali apabila dokumen sudah siap. Ketik STATUS {nomor} untuk melihat status terkini.',
+  },
+];
+
+// Kirim pesan petugas → warga (lewat nomor bot).
+router.post('/:id/pesan', authMiddleware, pesanLimiter, (req, res) => {
+  const db = getDb();
+  const { pengajuan, error } = loadScopedPengajuan(db, req);
+  if (error) return res.status(error.status).json(error.body);
+
+  const cek = validasiPesanPetugas(req.body?.pesan);
+  if (cek.error) return res.status(400).json({ error: cek.error });
+
+  // Nomor warga belum ter-resolve (masih LID) → antrean menahannya dan bot TIDAK akan
+  // mengirim ke JID palsu. Tanpa pesan galat ini, petugas mengira sudah mengabari warga
+  // padahal pesannya menggantung diam-diam.
+  if (!/^62\d{8,14}$/.test(String(pengajuan.no_wa || '').replace(/\D/g, ''))) {
+    return res.status(409).json({
+      error: 'Nomor WhatsApp pemohon belum terverifikasi sistem, pesan belum dapat dikirim. Coba lagi setelah warga mengirim pesan terbaru ke bot.',
+    });
+  }
+
+  queuePesanPetugas(req.params.id, cek.pesan, req.user.id);
+
+  res.json({ status: 'TERKIRIM_ANTREAN', pesan: cek.pesan });
 });
 
 // Rating (public via bot, rate-limited). Order matters: authenticate FIRST so unauthenticated
