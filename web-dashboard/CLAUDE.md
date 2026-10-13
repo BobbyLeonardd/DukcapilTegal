@@ -2,6 +2,19 @@
 
 For complete system instructions, refer to root [`../CLAUDE.md`](../CLAUDE.md) and [`../AGENTS.md`](../AGENTS.md).
 
+## Pages that are Superadmin-only
+
+`/hpl` ("Kelola HPL") and `/lokasi` ("Titik Layanan & Jemput Bola") are visible only to the
+Superadmin. HPL (Hari Perkiraan Lahir) tickets live ONLY on `/hpl` — they are excluded from the
+general queue list and from `stats/summary` for every role. A Superadmin-only page must guard its
+`fetchData` with an early return on `!isSuperadmin`; otherwise the page still fires API calls as an
+officer and shows an error toast behind the access-denied screen.
+
+Officers reach residents through `POST /api/pengajuan/:id/pesan` (the "Kirim Pesan ke Pemohon"
+modal on the detail page). Messages go out from the OFFICIAL bot number via the existing
+notification queue — never the officer's personal number. Replies from residents do NOT reach the
+dashboard; the bot handles them as ordinary messages.
+
 ## Staff Accounts & Default Passwords
 
 Password for all accounts: `dukcapil123`
