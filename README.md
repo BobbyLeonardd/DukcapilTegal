@@ -145,7 +145,7 @@ DIAJUKAN → (upload dokumen) → SELESAI upload → MENUNGGU_VERIFIKASI
    - Merangkum **semua 4 kecamatan**: total masuk, nomor antrean terbit, per-status, per-kecamatan, dan rata-rata rating. Anti kirim-dobel lewat penanda periode.
 
 
-## 16 Layanan
+## 17 Layanan
 
 1. KTP-el (Baru, Hilang, Rusak, Perubahan Elemen)
 2. Kartu Keluarga (Baru, Hilang atau Rusak, Perubahan Data)
@@ -163,6 +163,7 @@ DIAJUKAN → (upload dokumen) → SELESAI upload → MENUNGGU_VERIFIKASI
 14. Perubahan Nama
 15. Peristiwa Penting Lainnya (Lahir Mati, Pembatalan Perkawinan, Pembatalan Perceraian, Perubahan Status Kewarganegaraan)
 16. Keterangan Kependudukan (Biodata Penduduk, Surat Keterangan Kependudukan)
+17. HPL / Hari Perkiraan Lahir (Pencatatan HPL) — **khusus Superadmin**, punya menu sendiri "Kelola HPL"
 
 > **Pengecualian kehadiran (KTP/KIA):** KTP-el Baru & Cetak Ulang KTP Rusak mengharuskan warga datang ke TPDK untuk rekam foto/sidik jari. Cetak Ulang KTP Hilang cukup ambil berkas + bawa Surat Keterangan Hilang dari kepolisian (tidak perlu foto ulang). KIA menyusul aturan yang sama: KIA Baru wajib hadir, KIA Hilang/Rusak cukup ambil. Bot menampilkan catatan ini otomatis saat warga memilih layanan; petugas juga melihatnya di detail tiket.
 
@@ -186,6 +187,10 @@ DIAJUKAN → (upload dokumen) → SELESAI upload → MENUNGGU_VERIFIKASI
 | PATCH | `/api/pengajuan/:id/batalkan` | Batalkan tiket (petugas) |
 | PATCH | `/api/pengajuan/:id/rating` | Simpan rating warga (header `x-api-key`, `no_wa` harus cocok) |
 | GET | `/api/pengajuan/stats/summary` | Statistik (harian + total, per kecamatan) |
+| GET | `/api/pengajuan/hpl` | **Daftar tiket HPL** (filter status + pencarian) — **khusus Superadmin** |
+| GET | `/api/pengajuan/hpl/stats` | Ringkasan tiket HPL per status — **khusus Superadmin** |
+| GET | `/api/pengajuan/template-pesan` | Template pesan siap pakai untuk petugas |
+| POST | `/api/pengajuan/:id/pesan` | **Kirim pesan ke warga lewat nomor bot** (5–500 karakter, maks 20/jam/petugas) |
 
 ### Bot (x-api-key required)
 | Method | Endpoint | Deskripsi |
@@ -285,8 +290,12 @@ Total: 27 kelurahan
 npm test            # modul + alur API/dashboard + logika percakapan bot + LID + jadwal laporan + WIB
 npm run test:api    # 130 pemeriksaan (alur, isolasi kecamatan, statistik, rating, DIAMBIL, pengaturan laporan, auth/me, WIB)
 npm run test:bot    # 33 pemeriksaan (percakapan bot, socket tiruan, termasuk identitas LID)
+npm run test:flow   # 56 pemeriksaan (alur warga lengkap lewat chat bot ke backend sungguhan)
+npm run test:surface # 107 pemeriksaan (seluruh endpoint, validasi input, menu HPL, pesan petugas, rate limit)
+node tests/hpl-fields.mjs  # 18 pemeriksaan (alur field tambahan HPL; perlu E2E_ALLOW_MUTATION=1)
 npm run test:flow   # 56 pemeriksaan (alur warga dari chat bot sampai selesai, backend sungguhan)
-npm run test:surface # 82 pemeriksaan (semua endpoint + CRUD lokasi + auto-heal LID + rate limit login)
+npm run test:surface # 107 pemeriksaan (semua endpoint + CRUD lokasi + auto-heal LID + rate limit login
+                     #   + cakupan menu HPL khusus Superadmin + endpoint pesan petugas)
 npm run test:tz     # 23 pemeriksaan (WIB tetap benar walau laptop/VPS memakai zona waktu lain)
 npm run test:lid    # 18 pemeriksaan (resolve LID→nomor HP, persist, kunci kanonik)
 npm run test:session # 4 pemeriksaan (kunci sesi kanonik: @lid & nomor HP berbagi state)

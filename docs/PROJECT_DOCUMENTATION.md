@@ -87,7 +87,7 @@ Data faktual (diverifikasi dari sumber publik, September 2026):
 
 ---
 
-## 4. Layanan (16 Kategori, 31 Sub-Layanan)
+## 4. Layanan (17 Kategori, 32 Sub-Layanan)
 
 Sesuai Perpres 96/2018 dan Surat Edaran Dirjen Dukcapil No. 470/13287/Dukcapil (2021), semua layanan adminduk **gratis**:
 
@@ -109,6 +109,7 @@ Sesuai Perpres 96/2018 dan Surat Edaran Dirjen Dukcapil No. 470/13287/Dukcapil (
 | 14 | Perubahan Nama | Pencatatan Perubahan Nama |
 | 15 | Peristiwa Penting Lainnya | Surat Keterangan Lahir Mati, Pembatalan Perkawinan, Pembatalan Perceraian, Perubahan Status Kewarganegaraan |
 | 16 | Keterangan Kependudukan | Biodata Penduduk, Surat Keterangan Kependudukan |
+| 17 | HPL (Hari Perkiraan Lahir) | Pencatatan HPL — **khusus Superadmin** (menu "Kelola HPL"); syarat: buku nikah + KK, plus data NIK & nama ibu/ayah dan nama/alamat fasilitas kesehatan |
 
 Setiap sub-layanan punya daftar dokumen wajib (`persyaratan_json`), nomor formulir (F-1.01/F-1.02/F-1.03/F-2.01), dan estimasi waktu proses (10–30 menit) — dipakai untuk hitungan estimasi tunggu antrean.
 
@@ -161,6 +162,7 @@ Welcome → Pilih Kecamatan → Pilih Kategori → Pilih Sub-Layanan
 | Ringkasan Operasional | 7 KPI card hari ini (termasuk **Rating Layanan** rata-rata + jumlah penilaian), tren 7 hari, top kategori, beban pelayanan per kecamatan (khusus superadmin), tiket terbaru (nomor antrean kuning + badge "Baru" untuk tiket menunggu <30 menit) |
 | Antrean dan Verifikasi | Tabel + **kolom Rating warga** + filter status (termasuk **Sudah Diambil**) + pencarian (nomor/NIK/nama) + filter kecamatan (khusus superadmin) + **auto-refresh 10 detik (default aktif)** |
 | Detail Tiket | Progress 4 langkah, data pemohon (NIK 1-klik salin, no WA), **dokumen persyaratan** (tab per dokumen, zoom/rotate/preview PDF), kotak info lama tiket, tombol aksi petugas (termasuk **Tandai Dokumen Sudah Diambil Warga**), hasil survei rating (tampil pada status SELESAI & DIAMBIL), riwayat status tiket |
+| Kelola HPL | **Khusus Superadmin.** Daftar tiket layanan HPL (Hari Perkiraan Lahir) dengan kartu ringkasan per status, filter status, dan pencarian. Tiket HPL **tidak muncul** di menu Antrean dan Verifikasi — dikelola terpisah di sini |
 | Arsip dan Riwayat | Arsip semua pengajuan + **kolom Rating Kepuasan** + **Ekspor Data Excel (.xls berkop resmi, A4 potret) & Cetak Laporan PDF Kop Resmi A4 potret (Khusus Superadmin)** |
 | Pengaturan | Ubah **kata sandi** akun sendiri (username terkunci, tidak dapat diubah sendiri); **khusus Superadmin**: konfigurasi **Laporan Otomatis** — on/off, frekuensi (Harian/Mingguan/Bulanan/Tahunan), jam (WIB), hari/tanggal/bulan, dan nomor WA penerima |
 
@@ -194,6 +196,16 @@ Welcome → Pilih Kecamatan → Pilih Kategori → Pilih Sub-Layanan
 > Database bawaan berstatus fresh & bersih (0 tiket warga dummy), siap diuji langsung via interaksi bot WhatsApp.
 
 **Isolasi data:** JWT petugas terikat `kecamatan_id` — semua query otomatis ter-filter. Akses lintas kecamatan → 403.
+
+**Pesan Petugas ke Warga (satu arah, lewat nomor bot):**
+
+Di halaman Detail tiket, petugas dapat mengirim pesan langsung ke warga. Pesan **dikirim dari nomor resmi bot Disdukcapil**, bukan dari nomor pribadi petugas, dan jejaknya tercatat di Timeline pengajuan.
+
+- Tersedia 6 template siap pakai (dokumen buram, dokumen belum lengkap, berkas ditolak, siap diambil, perlu hadir rekam, sedang diproses). Petugas memilih template lalu menyuntingnya — nama warga dan nomor antrean terisi otomatis.
+- Panjang pesan 5–500 karakter, dibatasi maksimal 20 pesan per jam per petugas.
+- Pesan yang hanya berisi perintah bot tanpa kalimat (mis. `MENU` atau `ULANG MPP-001`) ditolak, supaya warga tidak menerima perintah telanjang tanpa penjelasan.
+- **Bersifat satu arah**: balasan warga tidak masuk ke dashboard — bot melayani balasan tersebut sebagai pesan biasa. Karena itu template mengarahkan warga mengetik perintah bot (mis. `ULANG MPP-001`) supaya warga langsung diarahkan ke langkah yang benar.
+- Jika nomor WhatsApp pemohon belum terverifikasi sistem (masih tersamar sebagai LID), pengiriman ditolak dengan pesan yang jelas — pesan tidak dibiarkan menggantung tanpa kabar.
 
 ### 5.3 Notifikasi WA (dua arah)
 
@@ -289,7 +301,7 @@ dukcapil-adminduk/
 │   ├── e2e-bot.mjs                # alur percakapan bot, pakai socket tiruan, termasuk identitas LID (33 pemeriksaan)
 │   ├── bot-upload-step.mjs        # regresi step upload dokumen (4 pemeriksaan)
 │   ├── e2e-flow.mjs               # alur warga dari nol lewat bot ke backend sungguhan (56 pemeriksaan)
-│   ├── api-surface.mjs            # seluruh endpoint + validasi input, permintaan cacat, auto-heal LID, penjagaan konfigurasi & rate limit login (82 pemeriksaan)
+│   ├── api-surface.mjs            # seluruh endpoint + validasi input, permintaan cacat, auto-heal LID, penjagaan konfigurasi & rate limit login, cakupan menu HPL khusus Superadmin & endpoint pesan petugas (107 pemeriksaan)
 │   └── timezone.mjs               # pengunci WIB walau host memakai zona lain (23 pemeriksaan)
 ├── backend/
 │   ├── src/
@@ -297,7 +309,7 @@ dukcapil-adminduk/
 │   │   ├── db/                    # schema.sql, index.js, seed.js, seed-demo.js
 │   │   ├── routes/                # auth, pengajuan, bot (x-api-key), lokasi, public
 │   │   ├── middleware/            # auth (JWT), botAuth (API key)
-│   │   └── services/              # pengajuanService, waNotify
+│   │   └── services/              # pengajuanService, waNotify, pesanPetugas
 │   ├── uploads/                   # dokumen warga (jangan di-commit)
 │   └── data/dukcapil.db           # SQLite (jangan di-commit)
 ├── wa-bot/

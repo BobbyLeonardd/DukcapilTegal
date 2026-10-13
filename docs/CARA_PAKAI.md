@@ -221,7 +221,7 @@ Skenario presentasi si A: **cetak ulang KTP karena rusak**. Chat bot dari nomor 
 | Step | Ketik / Kirim | Bot Balas |
 |---|---|---|
 | 1 | `HALO` | Welcome + pilih kecamatan 1-4 + tips KEMBALI/MENU |
-| 2 | `1` (MPP) | 16 kategori layanan |
+| 2 | `1` (MPP) | 17 kategori layanan |
 | 3 | `1` (KTP-el) | 4 sub-layanan KTP-el |
 | 4 | `3` (Cetak Ulang - Rusak) | Dokumen wajib + **catatan kehadiran** ("harus datang ke TPDK untuk foto ulang") + minta NIK |
 | 5 | `3376010101800001` | **Review konfirmasi**: kecamatan + layanan + NIK → ketik `YA` |
@@ -250,7 +250,7 @@ Tips demo: sengaja salah pilih kategori → ketik `KEMBALI` → tunjukkan bot ba
 Warga yang belum mau mengajukan:
 
 ```
-SYARAT          → daftar 16 kategori
+SYARAT          → daftar 17 kategori
 1               → 4 sub-layanan KTP-el
 3               → persyaratan Cetak Ulang Rusak + formulir F-1.02 + estimasi 15 menit
 ```
@@ -457,7 +457,9 @@ npm run test:report # 16 pemeriksaan: logika jadwal laporan harian/mingguan/bula
 npm run test:api    # 130 pemeriksaan: pengajuan, verifikasi, tolak+alasan, isolasi kecamatan, statistik, rating, DIAMBIL, pengaturan laporan, auth/me (ganti sandi), zona waktu
 npm run test:bot    # 33 pemeriksaan: alur percakapan bot (socket tiruan, tanpa WhatsApp asli), termasuk identitas LID
 npm run test:flow   # 56 pemeriksaan: alur warga lengkap lewat chat bot ke backend sungguhan + lokasi pengambilan
-npm run test:surface # 82 pemeriksaan: seluruh endpoint hidup, validasi input, auto-heal LID, penjagaan config & rate limit
+npm run test:surface # 107 pemeriksaan: seluruh endpoint hidup, validasi input, auto-heal LID, penjagaan config & rate limit,
+                     #   cakupan menu HPL (khusus Superadmin) & endpoint pesan petugas
+node tests/hpl-fields.mjs  # 18 pemeriksaan: alur field tambahan HPL (perlu E2E_ALLOW_MUTATION=1)
 npm run test:tz     # 23 pemeriksaan: WIB tetap terkunci walau perangkat memakai zona waktu lain
 ```
 

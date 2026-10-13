@@ -3,7 +3,7 @@
 ## Overview
 WA Bot + Web Dashboard for Dukcapil Kota Tegal antrean administrasi kependudukan per kecamatan.
 
-- **Purpose**: Digital antrean system for 31 administrasi kependudukan services (16 categories) across 4 kecamatan in Kota Tegal
+- **Purpose**: Digital antrean system for 32 administrasi kependudukan services (17 categories) across 4 kecamatan in Kota Tegal
 - **Stack**: Node.js (Express + Baileys + Vite + React 19), SQLite (better-sqlite3), Tailwind CSS
 - **Runtime**: Node.js 18+
 - **Package Manager**: npm
@@ -43,7 +43,9 @@ npm run test:completion  # end of flow: SELESAI only once every required documen
 npm run test:menu-resume  # MENU mid-upload keeps progress; a lost bot session is restored from the backend (20 checks, no backend)
 npm run test:expiry-warning  # WhatsApp warning before a stale ticket is auto-closed; idempotent (26 checks, needs backend + test DB)
 npm run test:flow     # resident flow through a real backend (56 checks)
-npm run test:surface  # every endpoint + input validation + LID auto-heal + login rate limit (82 checks)
+node tests/hpl-fields.mjs  # HPL extra-field flow, fake backend (18 checks; needs E2E_ALLOW_MUTATION=1)
+npm run test:surface  # every endpoint + input validation + LID auto-heal + login rate limit
+                      #   + HPL menu scoping + officer-message endpoint (107 checks)
 npm run test:tz       # WIB locked regardless of host timezone (23 checks)
 npm run test:lid      # LID→phone resolution, persistence, canonical key (18 checks, no backend)
 npm run test:session  # canonical session key: @lid and phone JID share one state (4 checks, no backend)

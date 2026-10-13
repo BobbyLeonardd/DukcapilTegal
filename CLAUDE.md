@@ -31,6 +31,7 @@ npm run test:api          # API/dashboard flow only (130 checks)
 npm run test:session      # canonical session key, @lid vs phone (4 checks, no backend)
 npm run test:notif        # notification claim/requeue lifecycle (10 checks, no backend)
 npm run test:report       # scheduled report period/due logic (16 checks, no backend)
+node tests/hpl-fields.mjs # HPL extra-field flow, fake backend (18 checks; needs E2E_ALLOW_MUTATION=1)
 cd web-dashboard && node --test tests/*.test.mjs   # dashboard unit tests (11 checks)
 npm run build:web         # build production static dashboard into dist/
 ```
@@ -99,6 +100,24 @@ Never touch or commit: `.env`, `backend/data/dukcapil.db`, `backend/uploads/`, `
 - `vite.config.js` sets up reverse-proxy to `http://localhost:3001` for `/api` and `/uploads` during development.
 - Database state defaults to fresh & clean (0 citizen tickets/uploads). Running `seed:demo` is strictly
   optional for rehearsals, and `seed:demo -- --clean` wipes it clean again.
+
+## Services handled by Superadmin alone
+
+A sub-service flagged `khusus_superadmin` (currently HPL / Hari Perkiraan Lahir, category 17) is worked
+only by the Superadmin. It has its own dashboard page (`/hpl`, sidebar "Kelola HPL") and its tickets are
+excluded from the general queue list AND from `stats/summary` for EVERY role — otherwise the Ringkasan
+counts would disagree with what the queue shows. Officers get 403 on the ticket detail by direct URL.
+Extra input fields (e.g. parent NIKs, health facility) live in `sub_layanan.field_tambahan_json` and the
+answers in `pengajuan.data_tambahan` — JSON columns, deliberately no new tables.
+
+## Officer messages go out through the bot number
+
+`POST /api/pengajuan/:id/pesan` queues a free-form message into the existing notification queue
+(`riwayat_status`), so the bot delivers it from the OFFICIAL number and the officer's personal number is
+never used. Two rows are written per message: `NOTIF_QUEUED` for delivery and `PESAN_PETUGAS` as the audit
+row the Timeline displays (the Timeline hides `NOTIF_*`). Replies from residents do NOT reach the
+dashboard — the bot handles them as ordinary messages, so templates must tell residents which bot command
+to type. Message delivery is fire-and-forget: there is no read/delivery receipt tracking.
 
 ## Known limitations (by scope, not oversights)
 

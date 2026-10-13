@@ -111,7 +111,7 @@ Skenario pembuktian integrasi real-time antara WhatsApp Bot dan Web Dashboard di
 
 ### Q4: "Bagaimana perlakuan untuk layanan yang hanya ada di kantor dinas pusat?"
 > **Jawaban**:
-> *"Dari 31 sub-layanan, ada 10 layanan yang memerlukan penetapan khusus (seperti perkawinan non-muslim, adopsi anak, perubahan nama) yang kami tandai `lokasi = 'kantor_pusat'`. Ketika warga memilih layanan tersebut di bot WA, sistem secara cerdas tidak menerbitkan antrean kecamatan, melainkan memberikan petunjuk resmi alamat Kantor Disdukcapil di Jl. Lele No. 14, MPP Alaya Sewagati, dokumen yang harus dibawa, dan jam pelayanannya."*
+> *"Dari 32 sub-layanan, ada 10 layanan yang memerlukan penetapan khusus (seperti perkawinan non-muslim, adopsi anak, perubahan nama) yang kami tandai `lokasi = 'kantor_pusat'`. Ketika warga memilih layanan tersebut di bot WA, sistem secara cerdas tidak menerbitkan antrean kecamatan, melainkan memberikan petunjuk resmi alamat Kantor Disdukcapil di Jl. Lele No. 14, MPP Alaya Sewagati, dokumen yang harus dibawa, dan jam pelayanannya."*
 
 ### Q5: "Bagaimana jika ada jadwal perekaman jemput bola (Dukcapil Goes to School / keliling di sekolah-sekolah)?"
 > **Jawaban**:
@@ -121,11 +121,19 @@ Skenario pembuktian integrasi real-time antara WhatsApp Bot dan Web Dashboard di
 > **Jawaban**:
 > *"Loket pelayanan adminduk dipusatkan dan terintegrasi langsung di Gedung Mal Pelayanan Publik (MPP) Alaya Sewagati (Jl. Kolonel Sugiono No. 19, Kemandungan). Di WhatsApp Bot dan Web Dashboard diberi label 'MPP (Mal Pelayanan Publik)' dengan kode antrean 'MPP' agar warga tidak keliru mendatangi kantor kecamatan fisik. Akun petugas loketnya: `petugas_mpp`."*
 
-### Q7: "Bagaimana memastikan notifikasi WA tidak salah kirim atau bocor ke nomor lain?"
+### Q7: "Layanan apa saja yang dikelola khusus Superadmin, dan kenapa?"
+> **Jawaban**:
+> *"Saat ini layanan HPL (Hari Perkiraan Lahir) dikelola khusus Superadmin, karena sifat layanannya lintas wilayah dan datanya menyentuh identitas orang tua (NIK ibu dan ayah) serta fasilitas kesehatan penerbit. Tiket HPL tidak tercampur ke antrean TPDK kecamatan, melainkan punya menu sendiri 'Kelola HPL' di dashboard. Petugas kecamatan tidak dapat melihat maupun membukanya, termasuk lewat alamat langsung — sudah kami uji dan batasi di sisi server, bukan hanya disembunyikan dari tampilan. Bot WhatsApp tetap melayani pengajuan HPL dari lokasi mana pun, lengkap dengan pengisian NIK dan nama kedua orang tua serta nama dan alamat fasilitas kesehatan."*
+
+### Q8: "Kalau petugas ingin mengabari warga, apakah pakai nomor pribadinya?"
+> **Jawaban**:
+> *"Tidak. Petugas mengirim pesan dari dashboard dan pesan itu keluar dari nomor resmi bot Disdukcapil, sehingga nomor pribadi petugas tidak pernah dipakai untuk urusan dinas. Kami juga menyediakan enam template pesan siap pakai yang tinggal disunting, dan setiap pesan tercatat di riwayat tiket sebagai bukti tindak lanjut. Perlu dicatat sifatnya satu arah: balasan warga tidak masuk ke dashboard, melainkan dilayani bot sebagai pesan biasa — karena itu template kami arahkan agar warga langsung mengetik perintah yang tepat, misalnya ULANG untuk mengunggah ulang berkas."*
+
+### Q9: "Bagaimana memastikan notifikasi WA tidak salah kirim atau bocor ke nomor lain?"
 > **Jawaban**:
 > *"Notifikasi di-join per tiket, jadi hanya dikirim ke `no_wa` milik pengajuan tersebut — tidak ada broadcast ke nomor lain. Kalau WhatsApp mengirim identitas LID (privasi), bot memetakan ke nomor HP asli dari metadata pesan dan sekaligus memperbaiki data lama yang terlanjur tersimpan sebagai LID. Selama nomor belum tervalidasi berformat nomor HP, pengiriman ditahan — jadi tidak mungkin terkirim ke alamat palsu."*
 
-### Q8: "Apakah laporan ke pimpinan bisa dijadwalkan dan diatur sendiri?"
+### Q10: "Apakah laporan ke pimpinan bisa dijadwalkan dan diatur sendiri?"
 > **Jawaban**:
 > *"Bisa. Superadmin mengatur di dashboard > Pengaturan: mengaktifkan/mematikan laporan, memilih frekuensi **harian, mingguan, bulanan, atau tahunan**, jam kirim (WIB), dan nomor WhatsApp penerima. Perubahan langsung berlaku tanpa restart bot karena bot membaca konfigurasi tiap lima menit. Isinya merangkum seluruh 4 kecamatan (total masuk, per status, per kecamatan, rata-rata rating), dan ada penanda periode agar tidak terkirim dua kali."*
 
