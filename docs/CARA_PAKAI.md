@@ -779,3 +779,55 @@ Kalau sisa disk turun di bawah sekitar 20%, periksa hal di luar aplikasi lebih d
 **Kalau suatu saat ruang memang perlu dikurangi:** jangan hapus dokumen secara otomatis. Arsipkan secara **manual** — pindahkan dokumen tiket yang sudah lama selesai ke arsip terkompresi, lalu pastikan arsip itu ikut ter-backup. Menghapus dokumen warga adalah keputusan kebijakan instansi, bukan keputusan teknis; dan dokumen yang sudah dihapus tidak bisa dikembalikan saat dibutuhkan untuk audit atau sengketa.
 
 ---
+
+### 10.7 Memulihkan dari backup (restore)
+
+Backup hanya berguna kalau bisa dipulihkan. Prosedur ini memakai berkas hasil §10.2.
+
+**Hentikan layanan dulu** supaya tidak ada penulisan saat berkas ditimpa:
+
+```bash
+sudo systemctl stop dukcapil-bot dukcapil-backend   # atau Ctrl+C kalau pakai npm start
+```
+
+Lalu pulihkan (ganti `<tanggal>` dengan tanggal berkas backup):
+
+```bash
+cd "/path/ke/dukcapil"                  # GANTI dengan path proyek Anda
+
+# 1) Amankan kondisi sekarang dulu - jangan langsung timpa, supaya bisa dibandingkan
+mv backend/data/dukcapil.db "backend/data/dukcapil.db.rusak-$(date +%F)"
+
+# 2) WAJIB: buang sisa WAL. Kalau tidak, SQLite bisa memutar ulang WAL lama di atas
+#    database yang baru dipulihkan dan merusaknya lagi.
+rm -f backend/data/dukcapil.db-wal backend/data/dukcapil.db-shm
+
+# 3) Pulihkan database. 'cp' aman DI SINI karena berkas backup adalah database utuh
+#    hasil VACUUM INTO (bukan database hidup yang ber-WAL).
+cp ~/dukcapil-backup/dukcapil-<tanggal>.db backend/data/dukcapil.db
+
+# 4) Pulihkan dokumen warga
+mv backend/uploads "backend/uploads.rusak-$(date +%F)"
+mkdir -p backend/uploads
+tar xzf ~/dukcapil-backup/uploads-<tanggal>.tar.gz -C backend
+```
+
+Nyalakan kembali:
+
+```bash
+sudo systemctl start dukcapil-backend dukcapil-bot
+```
+
+Verifikasi bahwa pemulihan benar-benar berhasil:
+
+```bash
+cd "/path/ke/dukcapil/backend"
+node -e "const d=require('better-sqlite3')('data/dukcapil.db',{readonly:true});console.log('integritas:',d.pragma('integrity_check',{simple:true}));console.log('pengajuan:',d.prepare('select count(*) c from pengajuan').get().c)"
+echo "dokumen di disk: $(ls ../backend/uploads | wc -l)"
+```
+
+`integritas: ok` dan jumlah pengajuan yang wajar berarti pemulihan berhasil. Setelah puas, folder `*.rusak-<tanggal>` boleh dihapus.
+
+> **Catatan:** kalau yang rusak hanya sebagian, jangan buru-buru menimpa. Bandingkan dulu isi backup dengan kondisi sekarang (`sqlite3 ... 'select count(*) from pengajuan'`) supaya tidak menukar data yang masih baik dengan backup yang lebih lama.
+
+---
