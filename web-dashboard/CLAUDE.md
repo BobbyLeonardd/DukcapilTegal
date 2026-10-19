@@ -4,7 +4,7 @@ For complete system instructions, refer to root [`../CLAUDE.md`](../CLAUDE.md) a
 
 ## Pages that are Superadmin-only
 
-`/hpl` ("Kelola HPL") and `/lokasi` ("Titik Layanan & Jemput Bola") are visible only to the
+`/hpl` ("Kelola HPL", with Excel + PDF export of the registrant list) and `/lokasi` ("Titik Layanan & Jemput Bola") are visible only to the
 Superadmin. HPL (Hari Perkiraan Lahir) tickets live ONLY on `/hpl` — they are excluded from the
 general queue list and from `stats/summary` for every role. A Superadmin-only page must guard its
 `fetchData` with an early return on `!isSuperadmin`; otherwise the page still fires API calls as an

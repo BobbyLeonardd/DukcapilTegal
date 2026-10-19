@@ -403,6 +403,20 @@ Setelah login langsung ke **Ringkasan Operasional**:
    - **Lembar Pengesahan / Tanda Tangan**: blok tanda tangan pejabat penanggung jawab sistem Disdukcapil Kota Tegal.
    - Dapat langsung dicetak ke printer fisik atau disimpan sebagai dokumen **PDF**.
 
+### 5.3.1 Unduh Daftar Pendaftar HPL (Excel & PDF)
+
+Menu **Kelola HPL** punya dua tombol unduh di kanan atas: **Excel** dan **PDF**.
+
+1. Atur dulu filter yang diinginkan — tab status (mis. *Menunggu Verifikasi*) dan/atau kolom pencarian (nomor antrean, NIK, nama pemohon).
+2. Klik **Excel** → terunduh `data-pendaftar-hpl-[tanggal].xls`, atau klik **PDF** → terunduh `data-pendaftar-hpl-[tanggal].pdf`.
+3. Yang terunduh adalah **SELURUH pendaftar yang cocok dengan filter**, bukan hanya 15 baris yang tampil di layar. Jumlah pendaftar tercetak di kepala laporan dan di footer.
+4. Isi kolom: No, No. Antrean, Nama & NIK pemohon, Kategori, Layanan, Wilayah, **Tanggal HPL**, Status, **NIK & Nama Ibu**, **NIK & Nama Ayah**, **Fasyankes & alamatnya**, Waktu Masuk, dan Nilai kepuasan.
+5. PDF berformat **A4 mendatar (landscape)** agar 17 kolom muat tanpa terpotong; kop instansi diulang di setiap halaman, nomor halaman berbentuk `Halaman i dari N`, dan blok tanda tangan berada di bawah baris terakhir.
+6. NIK 16 digit selalu utuh dalam satu baris sehingga aman disalin dari PDF.
+7. Berkas Excel memakai BOM UTF-8; saat pertama dibuka Excel menanyakan konfirmasi format — klik `Yes`.
+
+> Tombol ini hanya muncul untuk akun `superadmin`, sama seperti akses ke menu Kelola HPL itu sendiri.
+
 ### 5.4 Laporan otomatis via WhatsApp (opsional tapi keren di demo)
 
 Jadwal & penerima laporan diatur di **dashboard** (bukan `.env`):

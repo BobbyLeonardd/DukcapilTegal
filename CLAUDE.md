@@ -110,6 +110,11 @@ counts would disagree with what the queue shows. Officers get 403 on the ticket 
 HPL is a REGISTRATION service: there is no document to hand over, so the ticket is usually closed
 (DIAMBIL) long before the due date. Its reminders therefore ignore ticket status (only INVALID and
 CANCELED suppress them) — do not "fix" that by tying reminders to OPEN_STATUSES.
+Because the value of the service is the collected REGISTRANT LIST, `/hpl` has `Excel` and `PDF`
+export buttons that dump every row matching the active filters (not just the visible page). The PDF
+is A4 landscape with the letterhead repeated per page; keep NIK columns wide enough that a 16-digit
+number never wraps, and keep `margin.bottom` at 42 mm so the signature block never gets pushed
+onto a page of its own.
 Extra input fields (e.g. parent NIKs, health facility, due date) live in `sub_layanan.field_tambahan_json` and the
 answers in `pengajuan.data_tambahan` — JSON columns, deliberately no new tables.
 

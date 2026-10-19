@@ -78,6 +78,7 @@ const lines = [
   '     Bot mengirim pengingat otomatis H-30, H-14, H-7, H-3, H-1, hari H, H+7.',
   '     Tiket HPL DIKELOLA KHUSUS SUPERADMIN dan punya menu sendiri ("Kelola',
   '     HPL") — tidak muncul di Antrean dan Verifikasi.',
+  '     Daftar pendaftar bisa diunduh lewat tombol Excel / PDF (A4 mendatar).',
   '   - Kirim Pesan ke Pemohon: petugas mengirim pesan ke warga dari nomor BOT',
   '     (bukan nomor pribadi), lengkap dengan template siap edit. Jejak pesannya',
   '     tercatat di Timeline pengajuan.',
