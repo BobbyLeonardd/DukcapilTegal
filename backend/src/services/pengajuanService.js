@@ -1,6 +1,8 @@
 import { getDb } from '../db/index.js';
 import { queueNotification } from './waNotify.js';
 
+const RE_TANGGAL_ISO = /^\d{4}-\d{2}-\d{2}$/;
+
 export function generateAntreanNumber(kecamatanId, lokasiId = null) {
   const db = getDb();
 
@@ -76,6 +78,93 @@ export function markDiproses(pengajuanId, catatan, petugasId, estimasiMenit) {
   });
   jalankan();
   return estimasiSelesai;
+}
+
+// --- Pengingat HPL (Hari Perkiraan Lahir) ---
+// HPL adalah TANGGAL, bukan dokumen: layanan ini murni pendaftaran, dan tiketnya biasanya sudah
+// ditutup (DIAMBIL) jauh sebelum perkiraan lahir tiba. Karena itu pengingat TIDAK memakai status
+// tiket sebagai syarat — kalau ikut status, pengingatnya mati sebelum sempat berguna.
+//
+// Angka = jumlah hari SEBELUM tanggal HPL (0 = hari H, negatif = sesudahnya). Hanya ~5% bayi lahir
+// tepat di HPL dan ~80% di rentang 37-42 minggu, jadi pengingatnya bertahap, bukan cuma H-1.
+export const HPL_REMINDER_OFFSETS = [30, 14, 7, 3, 1, 0, -7];
+
+const NAMA_BULAN = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+];
+
+function formatTanggalId(iso) {
+  const [th, bl, hr] = String(iso).split('-').map(Number);
+  if (!th || !bl || !hr) return iso;
+  return `${hr} ${NAMA_BULAN[bl - 1]} ${th}`;
+}
+
+function pesanHpl(offset, nomor, tanggal) {
+  const tgl = formatTanggalId(tanggal);
+  if (offset === 30) {
+    return `📅 *Pengingat HPL*\n\nPerkiraan kelahiran ± 30 hari lagi (${tgl}).\n`
+      + `Pendaftaran *${nomor}* sudah tercatat. Pastikan pemeriksaan kehamilan rutin dan persiapan persalinan berjalan.`;
+  }
+  if (offset === 14) {
+    return `📅 *Pengingat HPL*\n\nPerkiraan kelahiran ± 2 minggu lagi (${tgl}).\n`
+      + `Pendaftaran *${nomor}*. Siapkan rencana persalinan, penolong, dan transportasi ke fasilitas kesehatan.`;
+  }
+  if (offset === 7) {
+    return `📅 *Pengingat HPL*\n\nPerkiraan kelahiran ± 1 minggu lagi (${tgl}).\n`
+      + `Pendaftaran *${nomor}*. Kenali tanda persalinan: kontraksi teratur, keluar lendir bercampur darah, atau air ketuban pecah.`;
+  }
+  if (offset === 3) {
+    return `📅 *Pengingat HPL*\n\nPerkiraan kelahiran ± 3 hari lagi (${tgl}).\n`
+      + `Pendaftaran *${nomor}*. Bila muncul tanda persalinan, segera ke fasilitas kesehatan terdekat.`;
+  }
+  if (offset === 1) {
+    return `📅 *Pengingat HPL*\n\nBesok adalah Hari Perkiraan Lahir (${tgl}).\n`
+      + `Pendaftaran *${nomor}*. Tetap tenang, pantau tanda persalinan, dan siapkan berkas yang diperlukan.`;
+  }
+  if (offset === 0) {
+    return `👶 *Hari Perkiraan Lahir*\n\nHari ini tanggal perkiraan lahir (${tgl}).\n`
+      + `Pendaftaran *${nomor}*. HPL hanya perkiraan — hanya sekitar 5% bayi lahir tepat di tanggal ini. `
+      + `Bila belum ada tanda persalinan, tetap periksa sesuai jadwal bidan atau dokter.`;
+  }
+  return `👶 *HPL Sudah Lewat*\n\nTanggal perkiraan lahir (${tgl}) sudah lewat 7 hari.\n`
+    + `Pendaftaran *${nomor}*. Bila belum ada tanda persalinan, segera periksa ke bidan atau dokter `
+    + `untuk pemantauan lanjutan.`;
+}
+
+// Idempoten: penanda per tahap ditulis ke meta notifikasi (`hpl_reminder_30`, `hpl_reminder_3`, ...),
+// jadi satu tahap hanya dikirim SEKALI walau housekeeping berjalan berkali-kali. Angka tahap jadi
+// bagian nama kind (bukan field terpisah) supaya `LIKE` tidak tertukar antara 3 dan 30.
+export function remindHPL() {
+  const db = getDb();
+  const hariIni = db.prepare("SELECT date('now', '+7 hours') AS t").get().t;
+  const rows = db.prepare(
+    `SELECT p.id, p.nomor_antrean,
+            json_extract(p.data_tambahan, '$.tanggal_hpl') AS tanggal_hpl
+     FROM pengajuan p
+     JOIN sub_layanan sl ON p.sub_layanan_id = sl.id
+     WHERE sl.khusus_superadmin = 1
+       AND p.status NOT IN ('INVALID', 'CANCELED')
+       AND json_extract(p.data_tambahan, '$.tanggal_hpl') IS NOT NULL`
+  ).all();
+
+  const hitungSelisih = db.prepare('SELECT CAST(julianday(?) - julianday(?) AS INTEGER) AS d');
+  const sudahDikirim = db.prepare(
+    'SELECT 1 FROM riwayat_status WHERE pengajuan_id = ? AND meta LIKE ? LIMIT 1'
+  );
+
+  const dikirim = [];
+  for (const r of rows) {
+    if (!RE_TANGGAL_ISO.test(String(r.tanggal_hpl || ''))) continue;
+    const selisih = hitungSelisih.get(r.tanggal_hpl, hariIni).d;
+    if (!HPL_REMINDER_OFFSETS.includes(selisih)) continue;
+    if (sudahDikirim.get(r.id, `%"kind":"hpl_reminder_${selisih}"%`)) continue;
+    queueNotification(r.id, pesanHpl(selisih, r.nomor_antrean, r.tanggal_hpl), {
+      kind: `hpl_reminder_${selisih}`,
+    });
+    dikirim.push({ nomor: r.nomor_antrean, offset: selisih });
+  }
+  return dikirim;
 }
 
 // Tutup tiket DIAJUKAN yang telantar (warga berhenti di tengah upload / bot restart).

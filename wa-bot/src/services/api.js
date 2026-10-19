@@ -175,6 +175,12 @@ export async function expireStaleTickets(maxAgeHours = 72, warnBeforeHours = 12)
   });
 }
 
+// Pengingat HPL berjalan sendiri di backend (tidak mengikuti status tiket): layanan HPL adalah
+// pendaftaran, jadi tiketnya biasanya sudah ditutup jauh sebelum tanggal perkiraan lahir tiba.
+export async function remindHpl() {
+  return request('POST', '/bot/maintenance/remind-hpl', {});
+}
+
 export async function submitRating(pengajuanId, rating, komentar, noWa) {
   return request('PATCH', `/pengajuan/${pengajuanId}/rating`, { rating, komentar, no_wa: noWa });
 }

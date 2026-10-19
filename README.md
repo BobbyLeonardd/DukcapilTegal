@@ -166,7 +166,7 @@ DIAJUKAN → (upload dokumen) → SELESAI upload → MENUNGGU_VERIFIKASI
 14. Perubahan Nama
 15. Peristiwa Penting Lainnya (Lahir Mati, Pembatalan Perkawinan, Pembatalan Perceraian, Perubahan Status Kewarganegaraan)
 16. Keterangan Kependudukan (Biodata Penduduk, Surat Keterangan Kependudukan)
-17. HPL / Hari Perkiraan Lahir (Pencatatan HPL) — **khusus Superadmin**, punya menu sendiri "Kelola HPL"
+17. HPL / Hari Perkiraan Lahir (Pencatatan HPL) — **khusus Superadmin**, punya menu sendiri "Kelola HPL". Layanan ini murni **pendaftaran** (tidak ada dokumen fisik yang diserahkan); inti datanya adalah **tanggal HPL**, dan bot mengirim pengingat otomatis H-30, H-14, H-7, H-3, H-1, hari H, dan H+7
 
 > **Pengecualian kehadiran (KTP/KIA):** KTP-el Baru & Cetak Ulang KTP Rusak mengharuskan warga datang ke TPDK untuk rekam foto/sidik jari. Cetak Ulang KTP Hilang cukup ambil berkas + bawa Surat Keterangan Hilang dari kepolisian (tidak perlu foto ulang). KIA menyusul aturan yang sama: KIA Baru wajib hadir, KIA Hilang/Rusak cukup ambil. Bot menampilkan catatan ini otomatis saat warga memilih layanan; petugas juga melihatnya di detail tiket.
 
@@ -295,7 +295,7 @@ npm run test:api    # 130 pemeriksaan (alur, isolasi kecamatan, statistik, ratin
 npm run test:bot    # 33 pemeriksaan (percakapan bot, socket tiruan, termasuk identitas LID)
 npm run test:flow   # 56 pemeriksaan (alur warga lengkap lewat chat bot ke backend sungguhan)
 npm run test:surface # 107 pemeriksaan (seluruh endpoint, validasi input, menu HPL, pesan petugas, rate limit)
-node tests/hpl-fields.mjs  # 18 pemeriksaan (alur field tambahan HPL; perlu E2E_ALLOW_MUTATION=1)
+node tests/hpl-fields.mjs  # 24 pemeriksaan (alur field tambahan HPL + validasi tanggal; perlu E2E_ALLOW_MUTATION=1)
 npm run test:flow   # 56 pemeriksaan (alur warga dari chat bot sampai selesai, backend sungguhan)
 npm run test:surface # 107 pemeriksaan (semua endpoint + CRUD lokasi + auto-heal LID + rate limit login
                      #   + cakupan menu HPL khusus Superadmin + endpoint pesan petugas)

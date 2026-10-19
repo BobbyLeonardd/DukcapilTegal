@@ -69,7 +69,31 @@ function parseFieldTambahan(json) {
 function labelFieldTipe(f) {
   if (f.tipe === 'nik') return '16 digit angka';
   if (f.tipe === 'nama') return 'huruf, tanpa angka';
+  if (f.tipe === 'tanggal') return 'format DD-MM-YYYY, contoh 25-12-2026';
   return 'teks bebas';
+}
+
+// Warga mengetik tanggal seperti yang tertulis di Buku KIA (DD-MM-YYYY). Disimpan ISO supaya
+// bisa dibandingkan di SQL dan diurutkan di dashboard. `new Date('2026-02-31')` bergulir diam-diam
+// ke 3 Maret, jadi hasil parse selalu dibandingkan balik ke string aslinya.
+function parseTanggalInput(teks) {
+  const dmy = teks.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+  if (dmy) {
+    const iso = `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+    const d = new Date(`${iso}T00:00:00Z`);
+    if (!Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso) {
+      return { nilai: iso, error: null };
+    }
+    return { nilai: null, error: 'bukan tanggal yang valid' };
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(teks)) {
+    const d = new Date(`${teks}T00:00:00Z`);
+    if (!Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === teks) {
+      return { nilai: teks, error: null };
+    }
+    return { nilai: null, error: 'bukan tanggal yang valid' };
+  }
+  return { nilai: null, error: 'harus format DD-MM-YYYY (contoh 25-12-2026)' };
 }
 
 function parsePersyaratan(json) {
@@ -551,9 +575,18 @@ async function handleInputFieldTambahan(sock, jid, text) {
   }
 
   const f = sisa[0];
-  const raw = text.trim().replace(/\s+/g, ' ');
+  let raw = text.trim().replace(/\s+/g, ' ');
   if (!raw) {
     return sock.sendMessage(jid, { text: `⚠️ *${f.label}* tidak boleh kosong. Silakan isi kembali:` });
+  }
+  if (f.tipe === 'tanggal') {
+    const cek = parseTanggalInput(raw);
+    if (cek.error) {
+      return sock.sendMessage(jid, {
+        text: `⚠️ ${f.label} ${cek.error}.\n\nContoh: 25-12-2026\n\nSilakan coba lagi:`,
+      });
+    }
+    raw = cek.nilai;
   }
   if (f.tipe === 'nik' && !/^\d{16}$/.test(raw)) {
     return sock.sendMessage(jid, { text: `⚠️ ${f.label} harus 16 digit angka. Silakan coba lagi:` });

@@ -109,7 +109,7 @@ Sesuai Perpres 96/2018 dan Surat Edaran Dirjen Dukcapil No. 470/13287/Dukcapil (
 | 14 | Perubahan Nama | Pencatatan Perubahan Nama |
 | 15 | Peristiwa Penting Lainnya | Surat Keterangan Lahir Mati, Pembatalan Perkawinan, Pembatalan Perceraian, Perubahan Status Kewarganegaraan |
 | 16 | Keterangan Kependudukan | Biodata Penduduk, Surat Keterangan Kependudukan |
-| 17 | HPL (Hari Perkiraan Lahir) | Pencatatan HPL — **khusus Superadmin** (menu "Kelola HPL"); syarat: buku nikah + KK, plus data NIK & nama ibu/ayah dan nama/alamat fasilitas kesehatan |
+| 17 | HPL (Hari Perkiraan Lahir) | Pencatatan HPL — **khusus Superadmin** (menu "Kelola HPL"); syarat: buku nikah + KK, plus data NIK & nama ibu/ayah, nama/alamat fasilitas kesehatan, dan **tanggal HPL**. Sifatnya pendaftaran: tidak ada dokumen fisik yang diserahkan, dan bot mengirim pengingat H-30/H-14/H-7/H-3/H-1/hari H/H+7 |
 
 Setiap sub-layanan punya daftar dokumen wajib (`persyaratan_json`), nomor formulir (F-1.01/F-1.02/F-1.03/F-2.01), dan estimasi waktu proses (10–30 menit) — dipakai untuk hitungan estimasi tunggu antrean.
 
@@ -162,7 +162,7 @@ Welcome → Pilih Kecamatan → Pilih Kategori → Pilih Sub-Layanan
 | Ringkasan Operasional | 7 KPI card hari ini (termasuk **Rating Layanan** rata-rata + jumlah penilaian), tren 7 hari, top kategori, beban pelayanan per kecamatan (khusus superadmin), tiket terbaru (nomor antrean kuning + badge "Baru" untuk tiket menunggu <30 menit) |
 | Antrean dan Verifikasi | Tabel + **kolom Rating warga** + filter status (termasuk **Sudah Diambil**) + pencarian (nomor/NIK/nama) + filter kecamatan (khusus superadmin) + **auto-refresh 10 detik (default aktif)** |
 | Detail Tiket | Progress 4 langkah, data pemohon (NIK 1-klik salin, no WA), **dokumen persyaratan** (tab per dokumen, zoom/rotate/preview PDF), kotak info lama tiket, tombol aksi petugas (termasuk **Tandai Dokumen Sudah Diambil Warga**), hasil survei rating (tampil pada status SELESAI & DIAMBIL), riwayat status tiket |
-| Kelola HPL | **Khusus Superadmin.** Daftar tiket layanan HPL (Hari Perkiraan Lahir) dengan kartu ringkasan per status, filter status, dan pencarian. Tiket HPL **tidak muncul** di menu Antrean dan Verifikasi — dikelola terpisah di sini |
+| Kelola HPL | **Khusus Superadmin.** Daftar tiket layanan HPL (Hari Perkiraan Lahir) dengan kartu ringkasan per status, filter status, dan pencarian. Kolom utama tabel adalah **Hari Perkiraan Lahir** (tanggal + hitungan H-n), dan daftar diurutkan dari tanggal HPL terdekat. Tiket HPL **tidak muncul** di menu Antrean dan Verifikasi — dikelola terpisah di sini |
 | Arsip dan Riwayat | Arsip semua pengajuan + **kolom Rating Kepuasan** + **Ekspor Data Excel (.xls berkop resmi, A4 potret) & Cetak Laporan PDF Kop Resmi A4 potret (Khusus Superadmin)** |
 | Pengaturan | Ubah **kata sandi** akun sendiri (username terkunci, tidak dapat diubah sendiri); **khusus Superadmin**: konfigurasi **Laporan Otomatis** — on/off, frekuensi (Harian/Mingguan/Bulanan/Tahunan), jam (WIB), hari/tanggal/bulan, dan nomor WA penerima |
 

@@ -36,6 +36,34 @@ const STATUS_TABS = [
   { key: 'INVALID', label: 'Ditolak' },
 ];
 
+// HPL adalah TANGGAL, bukan dokumen. Yang dicari Superadmin di daftar ini adalah "kapan perkiraan
+// lahirnya", jadi kolom status diganti tanggal + hitungan H-n. Status tiket tetap bisa disaring
+// lewat tab di atas dan tetap tampil lengkap di halaman detail.
+function HplCell({ tanggal }) {
+  if (!tanggal) return <span className="text-slate-300">—</span>;
+  const d = parseLocalDate(tanggal);
+  if (!d) return <span className="text-slate-300">—</span>;
+  const hariIni = new Date();
+  const selisih = Math.round(
+    (Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())
+      - Date.UTC(hariIni.getFullYear(), hariIni.getMonth(), hariIni.getDate())) / 86400000
+  );
+  const label = selisih === 0 ? 'Hari ini' : selisih > 0 ? `H-${selisih}` : `Lewat ${-selisih} hari`;
+  const tone = selisih < 0
+    ? 'bg-rose-50 text-rose-700 border-rose-200'
+    : selisih <= 7
+      ? 'bg-amber-50 text-amber-800 border-amber-300'
+      : selisih <= 30
+        ? 'bg-sky-50 text-sky-700 border-sky-200'
+        : 'bg-slate-100 text-slate-700 border-slate-200';
+  return (
+    <div className="flex items-center gap-2">
+      <span className="font-semibold text-slate-900 text-xs">{formatDate(tanggal)}</span>
+      <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${tone}`}>{label}</span>
+    </div>
+  );
+}
+
 export default function HplPage() {
   return (
     <DashboardLayout>
@@ -310,7 +338,7 @@ function HplContent() {
                 <th className="py-3.5 px-4">Pemohon & NIK</th>
                 <th className="py-3.5 px-4">Layanan</th>
                 <th className="py-3.5 px-4">Lokasi</th>
-                <th className="py-3.5 px-4">Status Pengajuan</th>
+                <th className="py-3.5 px-4">Hari Perkiraan Lahir</th>
                 <th className="py-3.5 px-4">Penilaian</th>
                 <th className="py-3.5 px-4">Waktu Masuk</th>
                 <th className="py-3.5 px-4 text-right">Tindakan</th>
@@ -366,7 +394,6 @@ function HplContent() {
                 </tr>
               ) : (
                 data.map((row) => {
-                  const sc = STATUS_CONFIG[row.status] || {};
                   const createdAtMs = parseLocalDate(row.created_at)?.getTime();
                   const isNew = nowTs > 0 && createdAtMs != null && Date.now() - createdAtMs < 30 * 60 * 1000;
                   return (
@@ -412,11 +439,8 @@ function HplContent() {
                         )}
                       </td>
 
-                      <td data-label="Status" className="py-3.5 px-4 whitespace-nowrap">
-                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold border ${sc.badge || 'bg-slate-100 text-slate-700'}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${sc.dot || 'bg-slate-400'}`} />
-                          {sc.label || row.status}
-                        </span>
+                      <td data-label="Hari Perkiraan Lahir" className="py-3.5 px-4 whitespace-nowrap">
+                        <HplCell tanggal={row.tanggal_hpl} />
                       </td>
 
                       <td data-label="Penilaian" className="py-3.5 px-4 whitespace-nowrap">

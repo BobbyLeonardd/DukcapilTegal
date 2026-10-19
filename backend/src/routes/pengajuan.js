@@ -168,7 +168,8 @@ router.get('/hpl', authMiddleware, (req, res) => {
   const offset = (page - 1) * limit;
 
   let sql = `SELECT p.*, k.nama as kategori_nama, sl.nama as sub_nama, sl.khusus_superadmin,
-                    kec.nama as kecamatan_nama, lok.nama as lokasi_nama, lok.tipe as lokasi_tipe
+                    kec.nama as kecamatan_nama, lok.nama as lokasi_nama, lok.tipe as lokasi_tipe,
+                    json_extract(p.data_tambahan, '$.tanggal_hpl') AS tanggal_hpl
     FROM pengajuan p
     JOIN kategori_layanan k ON p.kategori_id = k.id
     JOIN sub_layanan sl ON p.sub_layanan_id = sl.id
@@ -193,7 +194,13 @@ router.get('/hpl', authMiddleware, (req, res) => {
      JOIN sub_layanan sl ON p.sub_layanan_id = sl.id ${whereClause}`
   ).get(...params).total;
 
-  sql += ` ORDER BY p.created_at DESC LIMIT ? OFFSET ?`;
+  // HPL adalah layanan pendaftaran: yang paling berguna dilihat lebih dulu adalah tanggal
+  // perkiraan lahir TERDEKAT, bukan tiket yang paling baru masuk. Tiket tanpa tanggal HPL
+  // (data lama, sebelum field ini ada) ditaruh paling belakang.
+  sql += ` ORDER BY (json_extract(p.data_tambahan, '$.tanggal_hpl') IS NULL),
+                   json_extract(p.data_tambahan, '$.tanggal_hpl') ASC,
+                   p.created_at DESC
+           LIMIT ? OFFSET ?`;
   params.push(limit, offset);
 
   res.json({ data: db.prepare(sql).all(...params), total, page, limit });

@@ -9,6 +9,7 @@ import {
   addRiwayat,
   expireStalePengajuan,
   warnStalePengajuan,
+  remindHPL,
   OPEN_STATUSES,
 } from '../services/pengajuanService.js';
 import { getPendingNotifications, markNotificationSent, markNotificationAttempt, claimNotifications } from '../services/waNotify.js';
@@ -133,6 +134,29 @@ const MAX_DOKUMEN_AKTIF = 12;
 // Field isian tambahan per layanan (sub_layanan.field_tambahan_json). Divalidasi di SERVER, bukan
 // hanya di bot: versi bot yang tertinggal harus tetap ditolak, dan data ini langsung tampil di
 // dashboard petugas tanpa pemeriksaan lain.
+// Tanggal diketik warga sebagai DD-MM-YYYY (format Buku KIA) lalu disimpan ISO YYYY-MM-DD supaya
+// bisa dibandingkan di SQL. `new Date('2026-02-31')` di JS diam-diam bergulir ke 3 Maret, jadi
+// hasil parse selalu dibandingkan balik ke string aslinya.
+const RE_TANGGAL_ISO = /^\d{4}-\d{2}-\d{2}$/;
+function tanggalIsoValid(teks) {
+  if (!RE_TANGGAL_ISO.test(teks)) return false;
+  const d = new Date(`${teks}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === teks;
+}
+
+// Batas wajar tanggal HPL relatif hari ini (WIB): kehamilan didaftarkan paling cepat ~10 bulan
+// sebelum lahir, dan warga masih boleh mendaftar sampai ~1 bulan setelah perkiraan lahir lewat.
+function validasiTanggalHpl(teks) {
+  if (!tanggalIsoValid(teks)) return { nilai: null, error: 'harus tanggal yang valid (format YYYY-MM-DD)' };
+  const hariIni = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const selisih = Math.round(
+    (Date.parse(`${teks}T00:00:00Z`) - Date.parse(`${hariIni}T00:00:00Z`)) / 86400000
+  );
+  if (selisih > 300) return { nilai: null, error: 'terlalu jauh ke depan (maksimal 300 hari)' };
+  if (selisih < -30) return { nilai: null, error: 'sudah lewat lebih dari 30 hari' };
+  return { nilai: teks, error: null };
+}
+
 function validasiDataTambahan(fieldTambahanJson, data) {
   let fields = [];
   try {
@@ -156,6 +180,12 @@ function validasiDataTambahan(fieldTambahanJson, data) {
     }
     if (f.tipe === 'teks' && (teks.length < 3 || teks.length > 120)) {
       return { fields, nilai: null, error: `${f.label} harus 3-120 karakter` };
+    }
+    if (f.tipe === 'tanggal') {
+      const cek = validasiTanggalHpl(teks);
+      if (cek.error) return { fields, nilai: null, error: `${f.label} ${cek.error}` };
+      nilai[f.key] = cek.nilai;
+      continue;
     }
     nilai[f.key] = teks;
   }
@@ -619,6 +649,14 @@ router.post('/maintenance/expire', (req, res) => {
     warned: diperingatkan.length,
     nomor_diperingatkan: diperingatkan.map((r) => r.nomor_antrean),
   });
+});
+
+// Pengingat HPL SENGAJA tidak mengikuti status tiket: layanan HPL adalah pendaftaran, jadi
+// tiketnya biasanya sudah DIAMBIL jauh sebelum tanggal perkiraan lahir tiba. Yang membatalkan
+// pengingat hanya status yang benar-benar menghentikan layanan (INVALID / CANCELED).
+router.post('/maintenance/remind-hpl', (req, res) => {
+  const dikirim = remindHPL();
+  res.json({ reminded: dikirim.length, detail: dikirim });
 });
 
 // Cancel pengajuan by warga (only DIAJUKAN status, before finalize)

@@ -31,7 +31,7 @@ npm run test:api          # API/dashboard flow only (130 checks)
 npm run test:session      # canonical session key, @lid vs phone (4 checks, no backend)
 npm run test:notif        # notification claim/requeue lifecycle (10 checks, no backend)
 npm run test:report       # scheduled report period/due logic (16 checks, no backend)
-node tests/hpl-fields.mjs # HPL extra-field flow, fake backend (18 checks; needs E2E_ALLOW_MUTATION=1)
+node tests/hpl-fields.mjs # HPL extra-field flow + date validation, fake backend (24 checks; needs E2E_ALLOW_MUTATION=1)
 cd web-dashboard && node --test tests/*.test.mjs   # dashboard unit tests (11 checks)
 npm run build:web         # build production static dashboard into dist/
 ```
@@ -107,7 +107,10 @@ A sub-service flagged `khusus_superadmin` (currently HPL / Hari Perkiraan Lahir,
 only by the Superadmin. It has its own dashboard page (`/hpl`, sidebar "Kelola HPL") and its tickets are
 excluded from the general queue list AND from `stats/summary` for EVERY role — otherwise the Ringkasan
 counts would disagree with what the queue shows. Officers get 403 on the ticket detail by direct URL.
-Extra input fields (e.g. parent NIKs, health facility) live in `sub_layanan.field_tambahan_json` and the
+HPL is a REGISTRATION service: there is no document to hand over, so the ticket is usually closed
+(DIAMBIL) long before the due date. Its reminders therefore ignore ticket status (only INVALID and
+CANCELED suppress them) — do not "fix" that by tying reminders to OPEN_STATUSES.
+Extra input fields (e.g. parent NIKs, health facility, due date) live in `sub_layanan.field_tambahan_json` and the
 answers in `pengajuan.data_tambahan` — JSON columns, deliberately no new tables.
 
 ## Officer messages go out through the bot number

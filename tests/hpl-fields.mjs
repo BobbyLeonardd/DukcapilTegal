@@ -24,6 +24,7 @@ const HPL_FIELDS = [
   { key: 'nama_ayah', label: 'Nama Ayah', tipe: 'nama', wajib: true },
   { key: 'nama_fasyankes', label: 'Nama Fasilitas Kesehatan', tipe: 'teks', wajib: true },
   { key: 'alamat_fasyankes', label: 'Alamat Fasilitas Kesehatan', tipe: 'teks', wajib: true },
+  { key: 'tanggal_hpl', label: 'Tanggal HPL (Hari Perkiraan Lahir)', tipe: 'tanggal', wajib: true },
 ];
 
 // Server tiruan: /layanan mengembalikan satu layanan berfield tambahan, dan createPengajuan
@@ -115,7 +116,7 @@ const jid = '629900000101@s.whatsapp.net';
   await handleMessage(sock, msg(jid, { conversation: '1' }));
   const s = getSession(jid);
   ok('pilih layanan HPL → step input_field_tambahan', s.step === 'input_field_tambahan', `step=${s.step}`);
-  ok('field tambahan termuat 6 field', Array.isArray(s._fields) && s._fields.length === 6, JSON.stringify(s._fields?.length));
+  ok('field tambahan termuat 7 field', Array.isArray(s._fields) && s._fields.length === 7, JSON.stringify(s._fields?.length));
   ok('field pertama yang ditanya = NIK Ibu', /NIK Ibu/.test(sock.last()), sock.last().slice(0, 90));
 }
 
@@ -136,6 +137,7 @@ const jid = '629900000101@s.whatsapp.net';
     ['Budi Santoso', 'Nama Ayah'],
     ['RS Karmel Tegal', 'Nama Fasilitas Kesehatan'],
     ['Jl. Sumbodro No. 1 Tegal', 'Alamat Fasilitas Kesehatan'],
+    ['25-12-2026', 'Tanggal HPL'],
   ];
   for (const [jawab, label] of answers) {
     const sock = makeSock();
@@ -143,8 +145,35 @@ const jid = '629900000101@s.whatsapp.net';
     ok(`jawaban "${label}" diterima`, !/⚠️/.test(sock.last()), sock.last().slice(0, 90));
   }
   const s = getSession(jid);
-  ok('semua field tersimpan di data_tambahan', s.data_tambahan && Object.keys(s.data_tambahan).length === 6, JSON.stringify(s.data_tambahan));
+  ok('semua field tersimpan di data_tambahan', s.data_tambahan && Object.keys(s.data_tambahan).length === 7, JSON.stringify(s.data_tambahan));
+  ok('tanggal DD-MM-YYYY dinormalkan ke ISO', s.data_tambahan?.tanggal_hpl === '2026-12-25', String(s.data_tambahan?.tanggal_hpl));
   ok('step lanjut ke input_nik', s.step === 'input_nik', `step=${s.step}`);
+}
+
+// --- Skenario 3b: tanggal tidak valid ditolak, tanggal mustahil juga ditolak ---
+{
+  const jidT = '629900000105@s.whatsapp.net';
+  updateSession(jidT, {
+    step: 'input_field_tambahan',
+    _fields: HPL_FIELDS,
+    _fieldValues: {
+      nik_ibu: '3328000000000002',
+      nama_ibu: 'Siti Aminah',
+      nik_ayah: '3328000000000003',
+      nama_ayah: 'Budi Santoso',
+      nama_fasyankes: 'RS Karmel Tegal',
+      alamat_fasyankes: 'Jl. Sumbodro No. 1 Tegal',
+    },
+    persyaratan: ['Buku Nikah / Akta Perkawinan'],
+    sub_layanan_id: 32,
+  });
+  const sockA = makeSock();
+  await handleMessage(sockA, msg(jidT, { conversation: 'besok pagi' }));
+  ok('tanggal ngawur ditolak', /DD-MM-YYYY/.test(sockA.last()), sockA.last().slice(0, 90));
+  ok('step tetap di input_field_tambahan', getSession(jidT).step === 'input_field_tambahan');
+  const sockB = makeSock();
+  await handleMessage(sockB, msg(jidT, { conversation: '31-02-2026' }));
+  ok('tanggal mustahil (31 Februari) ditolak', /valid/.test(sockB.last()), sockB.last().slice(0, 90));
 }
 
 // --- Skenario 4: nama dengan angka ditolak di tipe nama ---
@@ -186,12 +215,14 @@ const jid = '629900000101@s.whatsapp.net';
       nama_ayah: 'Budi Santoso',
       nama_fasyankes: 'RS Karmel Tegal',
       alamat_fasyankes: 'Jl. Sumbodro No. 1 Tegal',
+      tanggal_hpl: '2026-12-25',
     },
   });
   const sock = makeSock();
   await handleMessage(sock, msg(jid3, { conversation: 'YA' }));
   ok('tiket dibuat (nomor antrean tampil)', /MPP-999/.test(sock.all()), sock.last().slice(0, 90));
   ok('payload berisi data_tambahan lengkap', captured?.data_tambahan?.nik_ibu === '3328000000000002' && captured?.data_tambahan?.nama_fasyankes === 'RS Karmel Tegal', JSON.stringify(captured?.data_tambahan));
+  ok('payload membawa tanggal_hpl', captured?.data_tambahan?.tanggal_hpl === '2026-12-25', String(captured?.data_tambahan?.tanggal_hpl));
 }
 
 // --- Skenario 6: KEMBALI di tahap field mengulang dari field pertama ---

@@ -43,7 +43,7 @@ npm run test:completion  # end of flow: SELESAI only once every required documen
 npm run test:menu-resume  # MENU mid-upload keeps progress; a lost bot session is restored from the backend (20 checks, no backend)
 npm run test:expiry-warning  # WhatsApp warning before a stale ticket is auto-closed; idempotent (26 checks, needs backend + test DB)
 npm run test:flow     # resident flow through a real backend (56 checks)
-node tests/hpl-fields.mjs  # HPL extra-field flow, fake backend (18 checks; needs E2E_ALLOW_MUTATION=1)
+node tests/hpl-fields.mjs  # HPL extra-field flow + date validation, fake backend (24 checks; needs E2E_ALLOW_MUTATION=1)
 npm run test:surface  # every endpoint + input validation + LID auto-heal + login rate limit
                       #   + HPL menu scoping + officer-message endpoint (107 checks)
 npm run test:tz       # WIB locked regardless of host timezone (23 checks)

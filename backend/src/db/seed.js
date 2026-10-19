@@ -219,6 +219,10 @@ const HPL_FIELDS = [
   { key: 'nama_ayah', label: 'Nama Ayah', tipe: 'nama', wajib: true },
   { key: 'nama_fasyankes', label: 'Nama Fasilitas Kesehatan', tipe: 'teks', wajib: true },
   { key: 'alamat_fasyankes', label: 'Alamat Fasilitas Kesehatan', tipe: 'teks', wajib: true },
+  // Tanggal HPL = INTI layanan ini (pendaftaran, bukan serah-terima dokumen). Dipakai bot untuk
+  // menjadwalkan pengingat H-30/H-14/H-7/H-3/H-1/hari H/H+7 dan dashboard untuk mengurutkan
+  // tiket menurut perkiraan lahir terdekat.
+  { key: 'tanggal_hpl', label: 'Tanggal HPL (Hari Perkiraan Lahir)', tipe: 'tanggal', wajib: true },
 ];
 db.prepare('UPDATE sub_layanan SET field_tambahan_json = ?, khusus_superadmin = 1 WHERE id = 32')
   .run(JSON.stringify(HPL_FIELDS));

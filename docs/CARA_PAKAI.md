@@ -460,7 +460,7 @@ npm run test:bot    # 33 pemeriksaan: alur percakapan bot (socket tiruan, tanpa 
 npm run test:flow   # 56 pemeriksaan: alur warga lengkap lewat chat bot ke backend sungguhan + lokasi pengambilan
 npm run test:surface # 107 pemeriksaan: seluruh endpoint hidup, validasi input, auto-heal LID, penjagaan config & rate limit,
                      #   cakupan menu HPL (khusus Superadmin) & endpoint pesan petugas
-node tests/hpl-fields.mjs  # 18 pemeriksaan: alur field tambahan HPL (perlu E2E_ALLOW_MUTATION=1)
+node tests/hpl-fields.mjs  # 24 pemeriksaan: alur field tambahan HPL + validasi tanggal (perlu E2E_ALLOW_MUTATION=1)
 npm run test:tz     # 23 pemeriksaan: WIB tetap terkunci walau perangkat memakai zona waktu lain
 ```
 

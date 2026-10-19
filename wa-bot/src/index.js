@@ -28,6 +28,7 @@ import {
   getReportConfig,
   markReportSent,
   expireStaleTickets,
+  remindHpl,
   reportLidMap,
 } from './services/api.js';
 
@@ -490,6 +491,14 @@ function startHousekeeping() {
       }
     } catch (e) {
       console.error('[Bot] Housekeeping tiket gagal:', e.message);
+    }
+    try {
+      const hpl = await remindHpl();
+      if (hpl && hpl.reminded) {
+        console.log(`[Bot] Housekeeping: ${hpl.reminded} pengingat HPL diantrekan`);
+      }
+    } catch (e) {
+      console.error('[Bot] Housekeeping pengingat HPL gagal:', e.message);
     }
     const pruned = pruneSessions();
     if (pruned) console.log(`[Bot] Housekeeping: ${pruned} berkas sesi lama dibuang`);
