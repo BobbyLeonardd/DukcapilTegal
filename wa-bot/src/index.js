@@ -10,7 +10,7 @@ import 'dotenv/config';
 // Nilai ini MENIMPA TZ host supaya mesin dengan zona lain tetap menghasilkan waktu WIB.
 process.env.TZ = 'Asia/Jakarta';
 
-import { writeFileSync, existsSync, readdirSync, statSync, unlinkSync, renameSync, mkdirSync } from 'fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, unlinkSync, renameSync, mkdirSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { join } from 'path';
 import makeWASocket, { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, generateWAMessageContent } from '@whiskeysockets/baileys';
@@ -38,7 +38,7 @@ const STALE_TICKET_HOURS = Number(process.env.STALE_TICKET_HOURS || 72);
 // Jarak peringatan sebelum ditutup. Harus lebih pendek dari SELISIH antar-jalankan
 // housekeeping (6 jam), kalau tidak ada tiket yang terlewat tanpa peringatan.
 const STALE_WARN_HOURS = Number(process.env.STALE_WARN_HOURS || 12);
-const logger = pino({ level: 'silent' });
+const logger = pino({ level: process.env.BAILEYS_LOG_LEVEL || 'error' });
 
 // Pemeriksaan wajib sebelum bot dihubungkan.
 // Tanpa BOT_API_KEY, bot TETAP memunculkan QR dan tampak sehat — petugas scan, lalu semua
