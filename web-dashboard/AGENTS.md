@@ -10,6 +10,12 @@ general queue list and from `stats/summary` for every role. A Superadmin-only pa
 `fetchData` with an early return on `!isSuperadmin`; otherwise the page still fires API calls as an
 officer and shows an error toast behind the access-denied screen.
 
+HPL is a REGISTRATION service: there is no document to hand over, so the useful column on `/hpl`
+is the due date (`tanggal_hpl` from `data_tambahan`, shown with an H-n badge and sorted
+nearest-first), not the ticket status — status stays in the filter tabs and on the detail page.
+Due-date reminders (H-30/H-14/H-7/H-3/H-1/day 0/H+7) are queued by the backend and deliberately
+ignore ticket status: only INVALID and CANCELED suppress them.
+
 Officers reach residents through `POST /api/pengajuan/:id/pesan` (the "Kirim Pesan ke Pemohon"
 modal on the detail page). Messages go out from the OFFICIAL bot number via the existing
 notification queue — never the officer's personal number. Replies from residents do NOT reach the
