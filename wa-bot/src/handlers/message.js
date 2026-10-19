@@ -1094,7 +1094,10 @@ async function sendStatus(sock, jid, nomor) {
       msg += `\n\n⌛ Pengajuan ditutup otomatis karena tidak dilanjutkan. Ketik *HALO* untuk membuat pengajuan baru.`;
     }
     if (res.status === 'DIAMBIL') {
-      msg += `\n\n📦 Dokumen sudah diserahkan. Pengajuan telah selesai sepenuhnya.`;
+      // HPL = layanan pendaftaran: tidak ada dokumen fisik, jadi kata "melaporkan" yang benar.
+      msg += res.khusus_superadmin
+        ? `\n\n📦 Pendaftaran sudah dilaporkan. Proses pendaftaran selesai; pengingat jadwal tetap berjalan sampai tanggalnya.`
+        : `\n\n📦 Dokumen sudah diserahkan. Pengajuan telah selesai sepenuhnya.`;
     }
 
     await sock.sendMessage(jid, { text: msg });
@@ -1307,12 +1310,16 @@ async function sendActiveAntrean(sock, jid) {
       DIPROSES: 'sedang diproses',
       SELESAI: 'selesai, dokumen siap diambil',
       DIAMBIL: 'sudah diambil warga',
+      DIAMBIL_HPL: 'sudah melaporkan',
       CANCELED: 'dibatalkan',
       EXPIRED: 'kedaluwarsa (tidak dilanjutkan)',
     };
 
     const baris = rows.map((r) => {
-      let baris1 = `• ${STATUS_EMOJI[r.status] || '📋'} ${r.nomor_antrean} - ${r.status} (${label[r.status] || 'status tidak dikenal'})`;
+      // Tiket layanan khusus Superadmin (mis. HPL) bersifat pendaftaran: DIAMBIL dibaca
+      // "sudah melaporkan". Label dipilih per baris, bukan diubah global.
+      const labelStatus = r.status === 'DIAMBIL' && r.khusus_superadmin ? label.DIAMBIL_HPL : label[r.status];
+      let baris1 = `• ${STATUS_EMOJI[r.status] || '📋'} ${r.nomor_antrean} - ${r.status} (${labelStatus || 'status tidak dikenal'})`;
       const locDisplay = r.lokasi_nama ? `${r.lokasi_nama} (Jemput Bola)` : r.kecamatan_nama;
       baris1 += `\n  ${r.kategori_nama} - ${r.sub_nama} (${locDisplay})`;
       if (r.status === 'DIAJUKAN') baris1 += `\n  - ketik LANJUT ${r.nomor_antrean} untuk melanjutkan`;

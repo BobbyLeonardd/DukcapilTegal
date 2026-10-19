@@ -139,7 +139,7 @@ DIAJUKAN → (upload dokumen) → SELESAI upload → MENUNGGU_VERIFIKASI
 
 3. **Rating Warga & Status "Sudah Diambil"**:
    - Rating kepuasan 1–5 dari warga tampil di dashboard di beberapa titik: kartu **"Rating Layanan"** (rata-rata + jumlah penilaian, otomatis ter-scope per kecamatan) di **Ringkasan**, kolom **Rating** di tabel **Antrean** dan **Arsip**, serta blok rating di **Detail tiket** (status `SELESAI` & `DIAMBIL`).
-   - Setelah `SELESAI`, petugas dapat menandai **`DIAMBIL`** ("Sudah Diambil Warga") ketika berkas benar-benar diserahkan — penanda arsip **opsional**, hanya dari `SELESAI`, dan **tanpa notifikasi WA**.
+   - Setelah `SELESAI`, petugas dapat menandai **`DIAMBIL`** ("Sudah Diambil Warga") ketika berkas benar-benar diserahkan — penanda arsip **opsional**, hanya dari `SELESAI`, dan **tanpa notifikasi WA**. Untuk layanan **pendaftaran** seperti HPL, `DIAMBIL` dibaca sebagai **"Sudah Melaporkan"** (tidak ada dokumen fisik), dan label itu dipakai konsisten di dashboard, detail tiket, berkas ekspor, dan balasan bot.
 
 4. **Laporan Otomatis Terjadwal (Eksklusif Superadmin)**:
    - Dikonfigurasi dari dashboard > **Pengaturan**: on/off, frekuensi **Harian / Mingguan / Bulanan / Tahunan**, jam (WIB), dan nomor WA penerima. Perubahan berlaku **tanpa restart bot**.

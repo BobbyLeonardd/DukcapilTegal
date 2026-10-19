@@ -34,7 +34,7 @@ const STATUS_TABS = [
   { key: 'VALID', label: 'Berkas Sah' },
   { key: 'DIPROSES', label: 'Sedang Diproses' },
   { key: 'SELESAI', label: 'Selesai' },
-  { key: 'DIAMBIL', label: 'Sudah Diambil' },
+  { key: 'DIAMBIL', label: 'Sudah Melaporkan' },
   { key: 'INVALID', label: 'Ditolak' },
 ];
 
@@ -75,6 +75,14 @@ function escapeHtml(value) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+// HPL adalah layanan PENDAFTARAN, bukan serah-terima dokumen fisik. Status DIAMBIL di halaman
+// ini karenanya dibaca sebagai "sudah melaporkan" (permintaan tim IT 19-10-26). Berlaku HANYA
+// untuk halaman/ekspor HPL — tiket layanan lain tetap memakai label bawaan STATUS_CONFIG.
+function labelStatusHpl(status) {
+  if (status === 'DIAMBIL') return 'Sudah Melaporkan';
+  return STATUS_CONFIG[status]?.label || status || '';
 }
 
 // Pembaca data_tambahan yang aman: baris lama (sebelum field HPL ada) tidak punya JSON.
@@ -277,7 +285,7 @@ function HplContent() {
           row.sub_nama || '',
           wilayah,
           row.tanggal_hpl ? formatDate(row.tanggal_hpl) : '',
-          STATUS_CONFIG[row.status]?.label || row.status || '',
+          labelStatusHpl(row.status),
           tambahan.nik_ibu || '',
           tambahan.nama_ibu || '',
           tambahan.nik_ayah || '',
@@ -291,7 +299,7 @@ function HplContent() {
       }).join('');
 
       const cakupan = [
-        status === 'all' ? 'Semua status' : (STATUS_CONFIG[status]?.label || status),
+        status === 'all' ? 'Semua status' : labelStatusHpl(status),
         search ? `pencarian "${search}"` : null,
       ].filter(Boolean).join(' · ');
 
@@ -384,6 +392,8 @@ function HplContent() {
       // (total 269mm dari 281mm area cetak). Label memakai istilah adminduk yang lazim
       // dipakai petugas: "Fasyankes" = fasilitas kesehatan.
       // Lebar kolom dihitung dari teks TERPANJANG yang mungkin muncul, bukan dari rata-rata.
+      // Kolom Status butuh 26mm: label terpanjangnya "Sudah Melaporkan" (16 karakter)
+      // dan "Menunggu Verifikasi" — pada 17mm keduanya terlipat dua baris.
       // NIK = 16 digit; pada font 5.5pt butuh >= 20mm + padding supaya TIDAK terlipat dua baris
       // (kalau terlipat, NIK terbaca salah saat disalin dari PDF). Total 267mm dari 281mm area
       // cetak A4 landscape, dan tepi kanan tabel dipakai sebagai acuan kop + blok tanda tangan.
@@ -396,7 +406,7 @@ function HplContent() {
         { header: 'Layanan', width: 17, nilai: (r) => r.sub_nama || '' },
         { header: 'Wilayah', width: 14, nilai: (r) => wilayahOf(r) },
         { header: 'Tgl. HPL', width: 13, nilai: (r) => (r.tanggal_hpl ? formatDate(r.tanggal_hpl) : '-') },
-        { header: 'Status', width: 17, nilai: (r) => STATUS_CONFIG[r.status]?.label || r.status || '' },
+        { header: 'Status', width: 26, nilai: (r) => labelStatusHpl(r.status) },
         { header: 'NIK Ibu', width: 21, nilai: (r) => tambahanOf(r).nik_ibu || '', nik: true },
         { header: 'Nama Ibu', width: 12, nilai: (r) => tambahanOf(r).nama_ibu || '' },
         { header: 'NIK Ayah', width: 21, nilai: (r) => tambahanOf(r).nik_ayah || '', nik: true },
@@ -414,7 +424,7 @@ function HplContent() {
       const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
       const LEBAR = doc.internal.pageSize.getWidth();
       const cakupan = [
-        status === 'all' ? 'Semua status' : (STATUS_CONFIG[status]?.label || status),
+        status === 'all' ? 'Semua status' : labelStatusHpl(status),
         search ? `pencarian "${search}"` : null,
       ].filter(Boolean).join(' · ');
 
@@ -473,7 +483,7 @@ function HplContent() {
       const kota = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
       doc.text(`Kota Tegal, ${kota}`, TEPI_KANAN, y, { align: 'right' });
       doc.text('Mengetahui,', TEPI_KANAN, y + 4, { align: 'right' });
-      doc.text('Administrator Utama Disdukcapil', TEPI_KANAN, y + 20, { align: 'right' });
+      doc.text('Kepala Dinas', TEPI_KANAN, y + 20, { align: 'right' });
       doc.text('NIP. ................................................', TEPI_KANAN, y + 25, { align: 'right' });
 
       // Nomor halaman.

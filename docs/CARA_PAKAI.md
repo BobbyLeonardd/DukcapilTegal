@@ -416,6 +416,8 @@ Menu **Kelola HPL** punya dua tombol unduh di kanan atas: **Excel** dan **PDF**.
 7. Berkas Excel memakai BOM UTF-8; saat pertama dibuka Excel menanyakan konfirmasi format — klik `Yes`.
 
 > Tombol ini hanya muncul untuk akun `superadmin`, sama seperti akses ke menu Kelola HPL itu sendiri.
+>
+> **Catatan label status HPL**: karena HPL adalah layanan **pendaftaran** (tidak ada dokumen fisik yang diserahkan), status `DIAMBIL` di halaman Kelola HPL, di detail tiketnya, di berkas ekspor, dan di balasan bot WhatsApp ditampilkan sebagai **"Sudah Melaporkan"**. Tiket layanan lain tetap memakai label **"Sudah Diambil Warga"**.
 
 ### 5.4 Laporan otomatis via WhatsApp (opsional tapi keren di demo)
 

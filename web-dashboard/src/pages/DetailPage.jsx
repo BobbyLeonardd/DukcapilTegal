@@ -240,6 +240,11 @@ function DetailContent() {
   }
 
   const sc = STATUS_CONFIG[data.status] || {};
+  // HPL adalah layanan PENDAFTARAN: DIAMBIL berarti warga sudah MELAPORKAN, bukan sudah
+  // mengambil dokumen fisik. Label khusus ini hanya untuk layanan khusus Superadmin; tiket
+  // layanan lain tetap memakai label bawaan STATUS_CONFIG.
+  const isHpl = !!data.khusus_superadmin;
+  const labelStatus = data.status === 'DIAMBIL' && isHpl ? 'Sudah Melaporkan' : (sc.label || data.status);
   const persyaratan = (() => {
     try {
       return JSON.parse(data.persyaratan_json || '[]');
@@ -336,7 +341,7 @@ function DetailContent() {
             </span>
             <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-xs font-semibold border ${sc.badge || ''}`}>
               <span className={`w-1.5 h-1.5 rounded-full ${sc.dot || 'bg-slate-400'}`} />
-              {sc.label || data.status}
+              {labelStatus}
             </span>
             {data.khusus_superadmin ? (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold border border-accent/30 bg-accent/10 text-accent">
@@ -835,8 +840,9 @@ function DetailContent() {
                     <span>Pelayanan Tuntas</span>
                   </div>
                   <p className="text-[11px] text-slate-500 leading-relaxed">
-                    Dokumen siap diserahkan kepada pemohon di loket yang ditentukan. Tandai
-                    &ldquo;Sudah Diambil&rdquo; setelah berkas benar-benar diserahkan ke warga.
+                    {isHpl
+                      ? 'Pendaftaran HPL sudah diproses. Tandai "Sudah Melaporkan" setelah warga menyelesaikan pelaporannya.'
+                      : 'Dokumen siap diserahkan kepada pemohon di loket yang ditentukan. Tandai "Sudah Diambil" setelah berkas benar-benar diserahkan ke warga.'}
                   </p>
                 </div>
 
@@ -845,9 +851,11 @@ function DetailContent() {
                 <button
                   onClick={() =>
                     requestAction('diambil', {}, {
-                      title: 'Tandai Dokumen Sudah Diambil?',
-                      message: `Pengajuan ${data.nomor_antrean} akan ditandai DIAMBIL (dokumen sudah diserahkan ke warga). Tidak ada notifikasi WhatsApp yang dikirim.`,
-                      label: 'Ya, Sudah Diambil',
+                      title: isHpl ? 'Tandai Sudah Melaporkan?' : 'Tandai Dokumen Sudah Diambil?',
+                      message: isHpl
+                        ? `Pendaftaran ${data.nomor_antrean} akan ditandai sudah melaporkan. Tidak ada notifikasi WhatsApp yang dikirim.`
+                        : `Pengajuan ${data.nomor_antrean} akan ditandai DIAMBIL (dokumen sudah diserahkan ke warga). Tidak ada notifikasi WhatsApp yang dikirim.`,
+                      label: isHpl ? 'Ya, Sudah Melaporkan' : 'Ya, Sudah Diambil',
                       variant: 'primary',
                     })
                   }
@@ -855,7 +863,7 @@ function DetailContent() {
                   className="btn-primary w-full text-xs"
                 >
                   <CheckCircle size={14} />
-                  <span>Tandai Dokumen Sudah Diambil oleh Warga</span>
+                  <span>{isHpl ? 'Tandai Sudah Melaporkan' : 'Tandai Dokumen Sudah Diambil oleh Warga'}</span>
                 </button>
               </div>
             )}
@@ -866,11 +874,12 @@ function DetailContent() {
                 <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
                   <div className="flex items-center gap-1.5 font-bold mb-1">
                     <CheckCircle size={14} />
-                    <span>Dokumen Sudah Diambil oleh Warga</span>
+                    <span>{isHpl ? 'Sudah Melaporkan' : 'Dokumen Sudah Diambil oleh Warga'}</span>
                   </div>
                   <p className="text-[11px] text-emerald-800 leading-relaxed">
-                    Berkas telah diserahkan kepada pemohon. Pengajuan selesai sepenuhnya, tidak ada
-                    tindakan lanjutan.
+                    {isHpl
+                      ? 'Warga sudah melaporkan pendaftaran HPL-nya. Pengajuan selesai sepenuhnya, pengingat HPL tetap berjalan sampai tanggal perkiraan lahir.'
+                      : 'Berkas telah diserahkan kepada pemohon. Pengajuan selesai sepenuhnya, tidak ada tindakan lanjutan.'}
                   </p>
                 </div>
 

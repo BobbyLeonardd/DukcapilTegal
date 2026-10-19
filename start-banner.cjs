@@ -79,6 +79,8 @@ const lines = [
   '     Tiket HPL DIKELOLA KHUSUS SUPERADMIN dan punya menu sendiri ("Kelola',
   '     HPL") — tidak muncul di Antrean dan Verifikasi.',
   '     Daftar pendaftar bisa diunduh lewat tombol Excel / PDF (A4 mendatar).',
+  '     Status DIAMBIL dibaca "Sudah Melaporkan" (HPL = pendaftaran, bukan serah',
+  '     terima dokumen). Tanda tangan laporan: Kepala Dinas.',
   '   - Kirim Pesan ke Pemohon: petugas mengirim pesan ke warga dari nomor BOT',
   '     (bukan nomor pribadi), lengkap dengan template siap edit. Jejak pesannya',
   '     tercatat di Timeline pengajuan.',

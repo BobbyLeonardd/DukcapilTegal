@@ -115,6 +115,10 @@ export buttons that dump every row matching the active filters (not just the vis
 is A4 landscape with the letterhead repeated per page; keep NIK columns wide enough that a 16-digit
 number never wraps, and keep `margin.bottom` at 42 mm so the signature block never gets pushed
 onto a page of its own.
+
+`DIAMBIL` is service-dependent and must NOT be unified: for `khusus_superadmin` tickets (HPL) it
+reads "Sudah Melaporkan" because no physical document exists; all other services keep
+"Sudah Diambil Warga". Signature blocks on exported/printed reports read **"Kepala Dinas"**.
 Extra input fields (e.g. parent NIKs, health facility, due date) live in `sub_layanan.field_tambahan_json` and the
 answers in `pengajuan.data_tambahan` — JSON columns, deliberately no new tables.
 

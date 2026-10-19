@@ -261,7 +261,7 @@ function RiwayatContent() {
               </tr>
               <tr><td colspan="15" style="border: none; height: 10px;"></td></tr>
               <tr><td colspan="11" style="border: none;"></td><td colspan="4" style="border: none; text-align: right; font-size: 10px;">Kota Tegal, ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' })}</td></tr>
-              <tr><td colspan="11" style="border: none;"></td><td colspan="4" style="border: none; text-align: right; font-size: 10px;">Mengetahui,<br><br><br><strong>Administrator Utama Disdukcapil</strong><br>NIP. ................................................</td></tr>
+              <tr><td colspan="11" style="border: none;"></td><td colspan="4" style="border: none; text-align: right; font-size: 10px;">Mengetahui,<br><br><br><strong>Kepala Dinas</strong><br>NIP. ................................................</td></tr>
             </tbody>
           </table>
         </body>
@@ -430,7 +430,7 @@ function RiwayatContent() {
               Mengetahui,<br>
               <strong>Penanggung Jawab Sistem</strong>
               <div class="ttd-space"></div>
-              <strong><u>Administrator Utama Disdukcapil</u></strong><br>
+              <strong><u>Kepala Dinas</u></strong><br>
               <span>NIP. ................................................</span>
             </div>
           </div>

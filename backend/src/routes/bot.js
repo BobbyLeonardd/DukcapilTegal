@@ -490,7 +490,8 @@ router.get('/pengajuan/:nomor/status', (req, res) => {
   ).get(pengajuan.kecamatan_id, pengajuan.tanggal_antrean, pengajuan.id, pengajuan.lokasi_id, ...OPEN_STATUSES).total;
 
   const detail = db.prepare(
-    `SELECT k.nama as kategori_nama, sl.nama as sub_nama, sl.lokasi, kec.nama as kecamatan_nama
+    `SELECT k.nama as kategori_nama, sl.nama as sub_nama, sl.lokasi, sl.khusus_superadmin,
+            kec.nama as kecamatan_nama
      FROM sub_layanan sl
      JOIN kategori_layanan k ON sl.kategori_id = k.id
      JOIN kecamatan kec ON kec.id = ?
@@ -522,6 +523,10 @@ router.get('/pengajuan/:nomor/status', (req, res) => {
     kategori_nama: detail?.kategori_nama || null,
     sub_layanan_id: pengajuan.sub_layanan_id,
     sub_layanan_nama: detail?.sub_nama || null,
+    // HPL dan layanan khusus Superadmin lain bersifat PENDAFTARAN: bot memakai flag ini untuk
+    // memilih kata "sudah melaporkan" alih-alih "dokumen sudah diserahkan". Field respons saja,
+    // tidak menambah kolom/tabel.
+    khusus_superadmin: !!detail?.khusus_superadmin,
     lokasi: detail?.lokasi || 'kecamatan',
   });
 });
@@ -595,7 +600,7 @@ router.get('/pengajuan/mine', (req, res) => {
   const rows = db.prepare(
     `SELECT p.id, p.nomor_antrean, p.status, p.catatan_petugas, p.tanggal_antrean, p.created_at,
             p.estimasi_selesai, p.rating, p.lokasi_id, p.sub_layanan_id, p.nik_input,
-            k.nama as kategori_nama, sl.nama as sub_nama,
+            k.nama as kategori_nama, sl.nama as sub_nama, sl.khusus_superadmin,
             kec.nama as kecamatan_nama, lok.nama as lokasi_nama, lok.tipe as lokasi_tipe
      FROM pengajuan p
      JOIN kategori_layanan k ON p.kategori_id = k.id

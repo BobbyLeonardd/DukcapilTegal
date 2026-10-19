@@ -178,7 +178,7 @@ Welcome → Pilih Kecamatan → Pilih Kategori → Pilih Sub-Layanan
 | MENUNGGU_VERIFIKASI | **Verifikasi Sah (Valid)** (→ VALID + notif warga) atau **Tolak Berkas + alasan** (→ INVALID + notif warga berisi alasan) |
 | VALID | **Mulai Pengerjaan Dokumen (DIPROSES)** (→ DIPROSES) |
 | DIPROSES | **Tandai Selesai & Kirim Notif Pengambilan WA** (→ SELESAI + notif warga + minta rating) |
-| SELESAI | **Tandai Dokumen Sudah Diambil Warga** (→ DIAMBIL, opsional, **tanpa** notif WA) |
+| SELESAI | **Tandai Dokumen Sudah Diambil Warga** (→ DIAMBIL, opsional, **tanpa** notif WA). Untuk layanan pendaftaran (HPL) tombol dan labelnya berbunyi **"Sudah Melaporkan"** |
 
 > `DIAMBIL` = penanda arsip bahwa berkas sudah diserahkan ke warga. Opsional — tiket yang tidak perlu pengambilan fisik boleh berhenti di `SELESAI`. Rating tetap diminta ke warga saat `SELESAI`.
 
