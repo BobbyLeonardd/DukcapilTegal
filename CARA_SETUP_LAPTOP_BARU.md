@@ -70,7 +70,7 @@ Jalankan dua kali (satu untuk `JWT_SECRET`, satu untuk `BOT_API_KEY`). Contoh te
 ```bash
 npm run seed
 ```
-Mengisi 4 kecamatan, 27 kelurahan, 17 kategori layanan (32 sub-layanan), dan 5 akun petugas. Tanpa ini, menu bot & login kosong.
+Mengisi 5 lokasi pelayanan (4 TPDK + Kantor Disdukcapil), 27 kelurahan, 17 kategori layanan (32 sub-layanan), dan 5 akun petugas. Tanpa ini, menu bot & login kosong.
 
 > Opsional data latihan: `npm run seed:demo` (bersihkan: `npm run seed:demo -- --clean`).
 

@@ -465,7 +465,7 @@ function DashboardContent() {
                 <th className="py-2 px-3">Nomor Antrean</th>
                 <th className="py-2 px-3">Pemohon & NIK</th>
                 <th className="py-2 px-3">Layanan Adminduk</th>
-                <th className="py-2 px-3">Kecamatan</th>
+                <th className="py-2 px-3">Tempat</th>
                 <th className="py-2 px-3">Status</th>
                 <th className="py-2 px-3">Waktu</th>
                 <th className="py-2 px-3 text-right">Aksi</th>

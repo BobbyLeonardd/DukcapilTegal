@@ -399,7 +399,7 @@ router.patch('/:id/proses', authMiddleware, requireKecamatanScope, (req, res) =>
   const catatanTeks = typeof req.body.catatan === 'string' ? req.body.catatan : null;
   const sub = db.prepare('SELECT estimasi_menit FROM sub_layanan WHERE id = ?').get(pengajuan.sub_layanan_id);
 
-  const kec = db.prepare('SELECT nama FROM kecamatan WHERE id = ?').get(pengajuan.kecamatan_id);
+  const kec = db.prepare('SELECT nama, kode_antrean FROM kecamatan WHERE id = ?').get(pengajuan.kecamatan_id);
   const subProses = db.prepare('SELECT lokasi FROM sub_layanan WHERE id = ?').get(pengajuan.sub_layanan_id);
   let lokasiProses;
   if (subProses?.lokasi === 'kantor_pusat') {
@@ -407,6 +407,8 @@ router.patch('/:id/proses', authMiddleware, requireKecamatanScope, (req, res) =>
   } else if (pengajuan.lokasi_id) {
     const lok = db.prepare('SELECT nama FROM lokasi_layanan WHERE id = ?').get(pengajuan.lokasi_id);
     lokasiProses = lok ? `titik layanan ${lok.nama}` : `kecamatan ${kec.nama}`;
+  } else if (kec?.kode_antrean === 'DSC') {
+    lokasiProses = 'Kantor Disdukcapil Kota Tegal';
   } else if (pengajuan.kecamatan_id === 1) {
     lokasiProses = 'Gedung MPP Alaya Sewagati';
   } else {
@@ -443,7 +445,7 @@ router.patch('/:id/selesai', authMiddleware, requireKecamatanScope, (req, res) =
   // Ada 10 sub layanan (perkawinan/perceraian non-Muslim, pengangkatan anak, pembetulan akta,
   // dll.) yang menurut aturan HANYA dilayani di Kantor Disdukcapil — kalau pesan ini salah,
   // warga datang ke tempat yang salah.
-  const kec = db.prepare('SELECT nama FROM kecamatan WHERE id = ?').get(pengajuan.kecamatan_id);
+  const kec = db.prepare('SELECT nama, kode_antrean FROM kecamatan WHERE id = ?').get(pengajuan.kecamatan_id);
   const sub = db.prepare('SELECT lokasi FROM sub_layanan WHERE id = ?').get(pengajuan.sub_layanan_id);
   let tempatAmbil;
   if (sub?.lokasi === 'kantor_pusat') {
@@ -451,6 +453,8 @@ router.patch('/:id/selesai', authMiddleware, requireKecamatanScope, (req, res) =
   } else if (pengajuan.lokasi_id) {
     const lok = db.prepare('SELECT nama, alamat FROM lokasi_layanan WHERE id = ?').get(pengajuan.lokasi_id);
     tempatAmbil = lok ? `titik layanan ${lok.nama} (${lok.alamat})` : `kantor kecamatan ${kec.nama}`;
+  } else if (kec?.kode_antrean === 'DSC') {
+    tempatAmbil = 'Kantor Disdukcapil Kota Tegal (Jl. Lele No. 14, Tegalsari)';
   } else if (pengajuan.kecamatan_id === 1) {
     tempatAmbil = 'Gedung MPP Alaya Sewagati (Jl. Kolonel Sugiono No. 19, Kemandungan)';
   } else {

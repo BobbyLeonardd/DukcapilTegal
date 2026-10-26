@@ -14,6 +14,7 @@ verify the uploaded documents and process the ticket, and the dashboard shows th
 - Dashboard: Vite + React 19 SPA, port 3000 (dev) / served via backend port 3001 (production)
 - Runtime: Node.js 18+, npm
 - Timezone: Asia/Jakarta (WIB) everywhere
+- Service locations: 5 — MPP, Tegal Timur, Tegal Selatan, Margadana (TPDK), and Kantor Disdukcapil (`DSC`). TPDK only serve KTP-el, KK, Surat Pindah, KIA, and IKD; MPP and Kantor Disdukcapil serve all 17 categories (`backend/src/constants/lokasiLayanan.js`).
 
 ## Commands
 
@@ -66,7 +67,7 @@ the login rate limiter is treated as a correct response. Details: `docs/CARA_PAK
    open, verify, or download another district's ticket or document. Only `superadmin` sees everything.
 3. **The server is the source of truth for document completeness.** The bot must ask the API which
    documents a ticket still needs (a bot restart must not block a resident who already uploaded).
-4. **Multi-account/queue numbering is per district per day** — the number is `[PREFIX]-[SEQUENCE]`
+4. **Multi-account/queue numbering is per service location per day** — the number is `[PREFIX]-[SEQUENCE]`
    and repeats across days by design; lookups take the newest ticket.
 5. **Ticket status values** live in `backend/src/db/schema.sql` and are mirrored in the bot and
    dashboard. Adding a status means updating all three, plus `web-dashboard/src/lib/utils.js`

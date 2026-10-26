@@ -527,6 +527,16 @@ section('Lokasi pengambilan: layanan kecamatan vs layanan kantor pusat');
   ok('tiket layanan kecamatan: finalisasi → verifikasi → proses → selesai semua 200',
     tahapKec.every(([, s]) => s === 200), JSON.stringify(tahapKec));
 
+  // Kantor Disdukcapil (DSC) bukan kecamatan: pesan pengambilan harus menyebut kantor dinas,
+  // bukan "kantor kecamatan Kantor Disdukcapil".
+  const tiketDsc = await buatTiket(subKec, 5);
+  ok('tiket layanan di Kantor Disdukcapil terbuat', Boolean(tiketDsc?.nomor_antrean), JSON.stringify(tiketDsc).slice(0, 90));
+  const tokenSuper = await login('superadmin');
+  const authSuper = { Authorization: `Bearer ${tokenSuper}`, 'Content-Type': 'application/json' };
+  const tahapDsc = tiketDsc?.id ? await jalurPetugas(tiketDsc, authSuper) : [];
+  ok('tiket Kantor Disdukcapil: finalisasi → verifikasi → proses → selesai semua 200',
+    tahapDsc.every(([, s]) => s === 200), JSON.stringify(tahapDsc));
+
   const notifRes = await fetch(`${API}/bot/notifications`, { headers: { 'x-api-key': BOT_KEY } });
   const notifJson = await notifRes.json();
   const semuaNotif = Array.isArray(notifJson) ? notifJson : notifJson.data || [];
@@ -543,6 +553,12 @@ section('Lokasi pengambilan: layanan kecamatan vs layanan kantor pusat');
     'notifikasi SELESAI layanan kecamatan → arahkan ke kantor kecamatan',
     /SELESAI/.test(pesanKec) && /kantor kecamatan Tegal Selatan/i.test(pesanKec),
     pesanKec.slice(0, 150)
+  );
+  const pesanDsc = pesanUntuk(tiketDsc?.id);
+  ok(
+    'notifikasi SELESAI tiket Kantor Disdukcapil menyebut kantor dinas, bukan kecamatan',
+    /SELESAI/.test(pesanDsc) && /Kantor Disdukcapil/i.test(pesanDsc) && !/kantor kecamatan/i.test(pesanDsc),
+    pesanDsc.slice(0, 150)
   );
 }
 

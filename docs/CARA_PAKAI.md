@@ -114,7 +114,7 @@ Halaman login dashboard bersih tanpa tombol pengisian otomatis demo. Seluruh kre
 
 | Role | Username | Password | Akses Wilayah |
 |---|---|---|---|
-| superadmin | `superadmin` | `dukcapil123` | Seluruh Kecamatan (Semua Wilayah) |
+| superadmin | `superadmin` | `dukcapil123` | Semua lokasi pelayanan (5 tempat) |
 | petugas | `petugas_mpp` | `dukcapil123` | MPP (Mal Pelayanan Publik) |
 | petugas | `petugas_tt` | `dukcapil123` | Kec. Tegal Timur |
 | petugas | `petugas_ts` | `dukcapil123` | Kec. Tegal Selatan |
@@ -217,11 +217,13 @@ npm run wa:reset
 
 Skenario presentasi si A: **cetak ulang KTP karena rusak**. Chat bot dari nomor WA lain:
 
+> **Batas layanan per lokasi:** TPDK kecamatan (TT/TS/MG) hanya menampilkan KTP-el, Kartu Keluarga, Surat Pindah, KIA, dan IKD. MPP dan Kantor Disdukcapil menampilkan seluruh 17 kategori — untuk demo semua kategori, pilih `1` (MPP).
+
 ### Skenario inti: full pengajuan (5 menit)
 
 | Step | Ketik / Kirim | Bot Balas |
 |---|---|---|
-| 1 | `HALO` | Welcome + pilih kecamatan 1-4 + tips KEMBALI/MENU |
+| 1 | `HALO` | Welcome + pilih lokasi pelayanan 1-5 + tips KEMBALI/MENU |
 | 2 | `1` (MPP) | 17 kategori layanan |
 | 3 | `1` (KTP-el) | 4 sub-layanan KTP-el |
 | 4 | `3` (Cetak Ulang - Rusak) | Dokumen wajib + **catatan kehadiran** ("harus datang ke TPDK untuk foto ulang") + minta NIK |
@@ -345,6 +347,7 @@ Setelah login langsung ke **Ringkasan Operasional**:
      - Jika wilayah MPP (Kec. 1): diarahkan ke **Gedung MPP Alaya Sewagati (Jl. Kolonel Sugiono No. 19, Kemandungan)**.
      - Jika Pos Jemput Bola: diarahkan ke **Pos Pelayanan Keliling [Nama Lokasi]**.
      - Jika TPDK Kecamatan: diarahkan ke **Kantor TPDK Kec. [Tegal Timur / Tegal Selatan / Margadana]**.
+     - Jika Kantor Disdukcapil (kode `DSC`): diarahkan ke **Kantor Disdukcapil Kota Tegal (Jl. Lele No. 14, Tegalsari)**.
      - Jika layanan kewenangan pusat (perkawinan/perceraian non-Muslim, pengangkatan anak, pembetulan akta): diarahkan ke **Kantor Disdukcapil Kota Tegal (Jl. Lele No. 14, Tegalsari)**.
    - Jam pelayanan operasional dinas (Senin–Kamis 08.00–15.00 WIB, Jumat 08.00–11.30 WIB).
    - Pengingat membawa berkas fisik asli / bukti persyaratan saat pengambilan.
@@ -369,9 +372,9 @@ Setelah login langsung ke **Ringkasan Operasional**:
 > Konteks: petugas IT di Kantor Disdukcapil pusat (Jl. Lele No.14) memantau semua TPDK.
 > Login: `superadmin` / `dukcapil123` di http://localhost:3000
 
-### 5.1 Halaman Overview — monitoring 4 TPDK
+### 5.1 Halaman Overview — monitoring 5 tempat layanan
 
-- Header menunjukkan unit: **`Semua Wilayah`** (akun superadmin mengawasi seluruh 4 TPDK)
+- Header menunjukkan unit: **`Semua Wilayah`** (akun superadmin mengawasi seluruh 5 tempat layanan)
 - 7 KPI card: angka **gabungan semua kecamatan** termasuk **Rating Layanan** (rata-rata + jumlah penilaian) (bandingkan dengan petugas_mpp di section 4 — harus lebih besar)
 - Grafik tren 7 hari + top kategori **gabungan**
 - **Kotak eksklusif "Beban Pelayanan per Kecamatan"**: 4 kartu — MPP, Tegal Timur, Tegal Selatan, Margadana, masing-masing dengan jumlah berkas. **Ini tidak muncul di akun petugas** — tunjukkan perbedaannya dengan switch login kalau perlu
@@ -381,7 +384,7 @@ Setelah login langsung ke **Ringkasan Operasional**:
 1. Menu **Antrean dan Verifikasi** → semua tiket MPP/TT/TS/MG tampil
 2. **Dropdown filter kecamatan** (kanan atas search bar — tidak ada di petugas) → coba pilih "Tegal Selatan" → hanya tiket TS
 3. Klik tiket kecamatan mana pun → **bebas akses detail, tanpa 403** (bandingkan dengan section 4.5)
-4. Coba fitur: filter tab *Menunggu Verifikasi* → langsung keliatan tiket mana yang butuh tindakan di 4 TPDK sekaligus
+4. Coba fitur: filter tab *Menunggu Verifikasi* → langsung keliatan tiket mana yang butuh tindakan di 5 tempat sekaligus
 
 ### 5.3 Arsip & Ekspor Laporan (Eksklusif Superadmin)
 
@@ -435,7 +438,7 @@ Jadwal & penerima laporan diatur di **dashboard** (bukan `.env`):
    Rating layanan: 4.8/5 (N penilaian)
    ```
 
-> Laporan merangkum **semua 4 kecamatan** (bukan per petugas). Jika penerima di dashboard dikosongkan, bot memakai `SUPERADMIN_WA` di `.env` bila ada. Bot harus hidup saat jadwalnya — kalau mati, laporan dikirim saat bot nyala lagi (periode mingguan/bulanan/tahunan yang terlewat tidak diulang).
+> Laporan merangkum **semua 5 lokasi pelayanan** (bukan per petugas). Jika penerima di dashboard dikosongkan, bot memakai `SUPERADMIN_WA` di `.env` bila ada. Bot harus hidup saat jadwalnya — kalau mati, laporan dikirim saat bot nyala lagi (periode mingguan/bulanan/tahunan yang terlewat tidak diulang).
 
 ### 5.5 Audit trail (superadmin only akses penuh)
 
@@ -473,8 +476,8 @@ npm run test:notif  # 10 pemeriksaan: klaim notifikasi, requeue, cap attempts (t
 npm run test:report # 16 pemeriksaan: logika jadwal laporan harian/mingguan/bulanan/tahunan (tanpa backend)
 npm run test:api    # 130 pemeriksaan: pengajuan, verifikasi, tolak+alasan, isolasi kecamatan, statistik, rating, DIAMBIL, pengaturan laporan, auth/me (ganti sandi), zona waktu
 npm run test:bot    # 33 pemeriksaan: alur percakapan bot (socket tiruan, tanpa WhatsApp asli), termasuk identitas LID
-npm run test:flow   # 56 pemeriksaan: alur warga lengkap lewat chat bot ke backend sungguhan + lokasi pengambilan
-npm run test:surface # 107 pemeriksaan: seluruh endpoint hidup, validasi input, auto-heal LID, penjagaan config & rate limit,
+npm run test:flow   # 60 pemeriksaan: alur warga lengkap lewat chat bot ke backend sungguhan + lokasi pengambilan
+npm run test:surface # 110 pemeriksaan: seluruh endpoint hidup, validasi input, auto-heal LID, penjagaan config & rate limit,
                      #   cakupan menu HPL (khusus Superadmin) & endpoint pesan petugas
 node tests/hpl-fields.mjs  # 24 pemeriksaan: alur field tambahan HPL + validasi tanggal (perlu E2E_ALLOW_MUTATION=1)
 npm run test:tz     # 23 pemeriksaan: WIB tetap terkunci walau perangkat memakai zona waktu lain
@@ -499,7 +502,7 @@ Urutan demo yang menghubungkan ketiga role — tiap aksi satu POV memicu hasil d
 
 | Menit | POV | Aksi | Hasil di layar lain |
 |---|---|---|---|
-| 0-1 | Warga | `HALO` → pilih kecamatan → layanan → NIK → upload → `SELESAI` | — (nomor antrean terbit) |
+| 0-1 | Warga | `HALO` → pilih lokasi → layanan → NIK → upload → `SELESAI` | — (nomor antrean terbit) |
 | 1-2 | Operator | Login petugas → Antrean → klik tiket warga | Tiket muncul + dokumen keliatan |
 | 2-3 | Operator | **Valid** → **Proses** | HP warga: notif "VALID/DIPROSES" ±5 detik |
 | 3-4 | Operator | **Selesai** | HP warga: notif "SELESAI + rating" |
@@ -553,7 +556,7 @@ Persiapan: 3 service jalan (`npm start`), bot connected, dashboard terbuka, WA k
 | Test | Expected |
 |---|---|
 | NIK salah (bukan 16 digit) | Bot minta ulang + info opsi KEMBALI/MENU |
-| Ketik `KEMBALI` saat pilih kategori | Balik ke pilih kecamatan |
+| Ketik `KEMBALI` saat pilih kategori | Balik ke pilih lokasi |
 | Ketik `KEMBALI` saat pilih sub-layanan | Balik ke pilih kategori |
 | Ketik `KEMBALI` saat input NIK | Balik ke menu utama |
 | Ketik `KEMBALI` saat upload dokumen | Bot info pengajuan sudah dibuat + tawarkan BATAL [nomor] atau lanjut |
@@ -601,7 +604,7 @@ Persiapan: 3 service jalan (`npm start`), bot connected, dashboard terbuka, WA k
 | Gejala | Penyebab | Fix |
 |---|---|---|
 | Bot tidak balas chat | Belum connected / self-chat / backend mati | Cek terminal `[Bot] WhatsApp connected!`; pakai nomor lain; cek `/api/health` |
-| Bot terima pesan tapi tidak proses | Backend mati / API error | `curl http://localhost:3001/api/kecamatan` harus balas 4 kecamatan |
+| Bot terima pesan tapi tidak proses | Backend mati / API error | `curl http://localhost:3001/api/kecamatan` harus balas 5 lokasi pelayanan |
 | Semua endpoint bot 503 | `BOT_API_KEY` kosong di backend `.env` | Isi key, restart backend |
 | Bot 401 di semua request | `BOT_API_KEY` beda/kosong antara backend & wa-bot `.env` | Buat kunci yang sama di kedua berkas, restart keduanya |
 | Bot connected tapi semua pesan gagal | `wa-bot/.env` tidak ada / `BOT_API_KEY` kosong | Buat `wa-bot/.env` (bagian 1), restart bot |

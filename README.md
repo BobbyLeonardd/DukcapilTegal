@@ -1,6 +1,6 @@
 # SIM Antrean Adminduk — Disdukcapil Kota Tegal
 
-Sistem antrean administrasi kependudukan berbasis WhatsApp Bot + Web Dashboard untuk Disdukcapil Kota Tegal. Didesain untuk dipasang di TPDK (Tempat Perekaman Data Kependudukan) di 4 kecamatan Kota Tegal.
+Sistem antrean administrasi kependudukan berbasis WhatsApp Bot + Web Dashboard untuk Disdukcapil Kota Tegal. Didesain untuk dipasang di 4 TPDK (Tempat Perekaman Data Kependudukan) kecamatan, MPP Alaya Sewagati, dan Kantor Disdukcapil Kota Tegal — total 5 lokasi pelayanan.
 
 > **Baru pertama kali / pindah laptop?** Ikuti panduan cepat: [`CARA_SETUP_LAPTOP_BARU.md`](CARA_SETUP_LAPTOP_BARU.md).
 
@@ -78,6 +78,7 @@ Dashboard menggunakan formulir login resmi tanpa tombol bantuan demo agar autent
 Database bawaan dalam kondisi **bersih (0 data permohonan dummy warga)**:
 - Tabel antrean dan berkas kosong, siap menerima pengajuan asli dari warga via WhatsApp bot.
 - Master data (5 lokasi pelayanan — 4 TPDK + Kantor Disdukcapil, 27 kelurahan, 17 kategori layanan / 32 sub-layanan, dan 5 akun dinas — 1 superadmin + 4 petugas) aktif penuh.
+- Batas layanan per lokasi: TPDK kecamatan hanya KTP-el, Kartu Keluarga, Surat Pindah, KIA, dan IKD; MPP dan Kantor Disdukcapil melayani seluruh 17 kategori (termasuk HPL).
 - Jika sewaktu-waktu membutuhkan data latihan dummy untuk gladi bersih: jalankan `npm run seed:demo`. Untuk membersihkannya kembali kapan saja: jalankan `npm run seed:demo -- --clean`.
 
 ## Architecture
@@ -143,7 +144,7 @@ DIAJUKAN → (upload dokumen) → SELESAI upload → MENUNGGU_VERIFIKASI
 
 4. **Laporan Otomatis Terjadwal (Eksklusif Superadmin)**:
    - Dikonfigurasi dari dashboard > **Pengaturan**: on/off, frekuensi **Harian / Mingguan / Bulanan / Tahunan**, jam (WIB), dan nomor WA penerima. Perubahan berlaku **tanpa restart bot**.
-   - Merangkum **semua 4 kecamatan**: total masuk, nomor antrean terbit, per-status, per-kecamatan, dan rata-rata rating. Anti kirim-dobel lewat penanda periode.
+   - Merangkum **semua 5 lokasi pelayanan**: total masuk, nomor antrean terbit, per-status, per-tempat, dan rata-rata rating. Anti kirim-dobel lewat penanda periode.
 5. **Pesan WhatsApp Tahan Gangguan (Auto Kirim Ulang)**:
    - Bila aplikasi WhatsApp penerima gagal membuka pesan bot (di HP tampak sebagai *"Menunggu pesan ini. Ini mungkin membutuhkan waktu beberapa saat."*), bot otomatis **mengirim ulang** pesan tersebut begitu diminta — warga tidak perlu menunggu atau melapor.
    - Salinan pesan keluar disimpan di disk (`wa-bot/data/outgoing-cache.json`, 256 pesan terakhir) sehingga pemulihan tetap bekerja **setelah bot atau komputer di-restart**. Tidak ada perubahan skema database.
@@ -294,11 +295,11 @@ Total: 27 kelurahan
 npm test            # modul + alur API/dashboard + logika percakapan bot + LID + jadwal laporan + WIB
 npm run test:api    # 130 pemeriksaan (alur, isolasi kecamatan, statistik, rating, DIAMBIL, pengaturan laporan, auth/me, WIB)
 npm run test:bot    # 33 pemeriksaan (percakapan bot, socket tiruan, termasuk identitas LID)
-npm run test:flow   # 56 pemeriksaan (alur warga lengkap lewat chat bot ke backend sungguhan)
-npm run test:surface # 107 pemeriksaan (seluruh endpoint, validasi input, menu HPL, pesan petugas, rate limit)
+npm run test:flow   # 60 pemeriksaan (alur warga lengkap lewat chat bot ke backend sungguhan)
+npm run test:surface # 110 pemeriksaan (seluruh endpoint, validasi input, menu HPL, pesan petugas, rate limit)
 node tests/hpl-fields.mjs  # 24 pemeriksaan (alur field tambahan HPL + validasi tanggal; perlu E2E_ALLOW_MUTATION=1)
-npm run test:flow   # 56 pemeriksaan (alur warga dari chat bot sampai selesai, backend sungguhan)
-npm run test:surface # 107 pemeriksaan (semua endpoint + CRUD lokasi + auto-heal LID + rate limit login
+npm run test:flow   # 60 pemeriksaan (alur warga dari chat bot sampai selesai, backend sungguhan)
+npm run test:surface # 110 pemeriksaan (semua endpoint + CRUD lokasi + auto-heal LID + rate limit login
                      #   + cakupan menu HPL khusus Superadmin + endpoint pesan petugas)
 npm run test:tz     # 23 pemeriksaan (WIB tetap benar walau laptop/VPS memakai zona waktu lain)
 npm run test:lid    # 18 pemeriksaan (resolve LID→nomor HP, persist, kunci kanonik)

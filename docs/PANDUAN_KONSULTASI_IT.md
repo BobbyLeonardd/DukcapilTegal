@@ -111,7 +111,7 @@ Skenario pembuktian integrasi real-time antara WhatsApp Bot dan Web Dashboard di
 
 ### Q4: "Bagaimana perlakuan untuk layanan yang hanya ada di kantor dinas pusat?"
 > **Jawaban**:
-> *"Dari 32 sub-layanan, ada 10 layanan yang memerlukan penetapan khusus (seperti perkawinan non-muslim, adopsi anak, perubahan nama) yang kami tandai `lokasi = 'kantor_pusat'`. Ketika warga memilih layanan tersebut di bot WA, sistem secara cerdas tidak menerbitkan antrean kecamatan, melainkan memberikan petunjuk resmi alamat Kantor Disdukcapil di Jl. Lele No. 14, MPP Alaya Sewagati, dokumen yang harus dibawa, dan jam pelayanannya."*
+> *"Dari 32 sub-layanan, ada 10 layanan yang memerlukan penetapan khusus (seperti perkawinan non-muslim, adopsi anak, perubahan nama) yang kami tandai `lokasi = 'kantor_pusat'`. Sejak revisi 26 Oktober 2026, bot menerapkan matriks lokasi: TPDK kecamatan hanya menampilkan KTP-el, Kartu Keluarga, Surat Pindah, KIA, dan IKD, sedangkan MPP dan Kantor Disdukcapil menampilkan seluruh 17 kategori. Jadi layanan kewenangan pusat tidak lagi muncul sebagai pilihan di TPDK kecamatan; warga mengantre di MPP atau Kantor Disdukcapil (Jl. Lele No. 14, Tegalsari), dan notifikasi pengambilan dokumen otomatis menyebut lokasi yang benar."*
 
 ### Q5: "Bagaimana jika ada jadwal perekaman jemput bola (Dukcapil Goes to School / keliling di sekolah-sekolah)?"
 > **Jawaban**:
@@ -123,7 +123,7 @@ Skenario pembuktian integrasi real-time antara WhatsApp Bot dan Web Dashboard di
 
 ### Q7: "Layanan apa saja yang dikelola khusus Superadmin, dan kenapa?"
 > **Jawaban**:
-> *"Saat ini layanan HPL (Hari Perkiraan Lahir) dikelola khusus Superadmin, karena sifat layanannya lintas wilayah dan datanya menyentuh identitas orang tua (NIK ibu dan ayah) serta fasilitas kesehatan penerbit. Tiket HPL tidak tercampur ke antrean TPDK kecamatan, melainkan punya menu sendiri 'Kelola HPL' di dashboard. Petugas kecamatan tidak dapat melihat maupun membukanya, termasuk lewat alamat langsung — sudah kami uji dan batasi di sisi server, bukan hanya disembunyikan dari tampilan. Bot WhatsApp tetap melayani pengajuan HPL dari lokasi mana pun, lengkap dengan pengisian NIK dan nama kedua orang tua, nama dan alamat fasilitas kesehatan, serta tanggal Hari Perkiraan Lahir. Karena sifatnya pendaftaran, bot juga mengirim pengingat otomatis menjelang tanggal tersebut (H-30, H-14, H-7, H-3, H-1, hari H, dan H+7) — pengingat tetap berjalan walaupun tiketnya sudah ditutup, sebab tiket HPL memang ditutup jauh sebelum perkiraan lahir tiba."*
+> *"Saat ini layanan HPL (Hari Perkiraan Lahir) dikelola khusus Superadmin, karena sifat layanannya lintas wilayah dan datanya menyentuh identitas orang tua (NIK ibu dan ayah) serta fasilitas kesehatan penerbit. Tiket HPL tidak tercampur ke antrean TPDK kecamatan, melainkan punya menu sendiri 'Kelola HPL' di dashboard. Petugas kecamatan tidak dapat melihat maupun membukanya, termasuk lewat alamat langsung — sudah kami uji dan batasi di sisi server, bukan hanya disembunyikan dari tampilan. Bot WhatsApp melayani pengajuan HPL di MPP dan Kantor Disdukcapil (TPDK kecamatan hanya menampilkan lima layanan dasar), lengkap dengan pengisian NIK dan nama kedua orang tua, nama dan alamat fasilitas kesehatan, serta tanggal Hari Perkiraan Lahir. Karena sifatnya pendaftaran, bot juga mengirim pengingat otomatis menjelang tanggal tersebut (H-30, H-14, H-7, H-3, H-1, hari H, dan H+7) — pengingat tetap berjalan walaupun tiketnya sudah ditutup, sebab tiket HPL memang ditutup jauh sebelum perkiraan lahir tiba."*
 
 ### Q8: "Kalau petugas ingin mengabari warga, apakah pakai nomor pribadinya?"
 > **Jawaban**:
@@ -135,7 +135,7 @@ Skenario pembuktian integrasi real-time antara WhatsApp Bot dan Web Dashboard di
 
 ### Q10: "Apakah laporan ke pimpinan bisa dijadwalkan dan diatur sendiri?"
 > **Jawaban**:
-> *"Bisa. Superadmin mengatur di dashboard > Pengaturan: mengaktifkan/mematikan laporan, memilih frekuensi **harian, mingguan, bulanan, atau tahunan**, jam kirim (WIB), dan nomor WhatsApp penerima. Perubahan langsung berlaku tanpa restart bot karena bot membaca konfigurasi tiap lima menit. Isinya merangkum seluruh 4 kecamatan (total masuk, per status, per kecamatan, rata-rata rating), dan ada penanda periode agar tidak terkirim dua kali."*
+> *"Bisa. Superadmin mengatur di dashboard > Pengaturan: mengaktifkan/mematikan laporan, memilih frekuensi **harian, mingguan, bulanan, atau tahunan**, jam kirim (WIB), dan nomor WhatsApp penerima. Perubahan langsung berlaku tanpa restart bot karena bot membaca konfigurasi tiap lima menit. Isinya merangkum seluruh 5 lokasi pelayanan (total masuk, per status, per tempat, rata-rata rating), dan ada penanda periode agar tidak terkirim dua kali."*
 
 ---
 

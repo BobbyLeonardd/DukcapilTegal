@@ -9,7 +9,7 @@
 
 Sistem antrean administrasi kependudukan (adminduk) digital berbasis **WhatsApp Bot + Web Dashboard** untuk Disdukcapil Kota Tegal.
 
-**Satu nomor WA bot** melayani seluruh warga Kota Tegal. Warga mengajukan permohonan layanan kependudukan, mengunggah dokumen, mendapat nomor antrean, dan memantau progresnya — semua via WhatsApp, tanpa perlu datang ke kantor untuk mengambil antrean. **Petugas TPDK** di 4 kecamatan memverifikasi dan memproses pengajuan lewat web dashboard masing-masing.
+**Satu nomor WA bot** melayani seluruh warga Kota Tegal. Warga mengajukan permohonan layanan kependudukan, mengunggah dokumen, mendapat nomor antrean, dan memantau progresnya — semua via WhatsApp, tanpa perlu datang ke kantor untuk mengambil antrean. **Petugas TPDK** di 4 kecamatan dan **petugas MPP** memverifikasi dan memproses pengajuan lewat web dashboard masing-masing; **Superadmin** mengawasi seluruh 5 lokasi pelayanan, termasuk Kantor Disdukcapil.
 
 ```
 Warga (WhatsApp) ⇄ WA Bot (Baileys) ⇄ Backend API (Express) ⇄ SQLite DB
@@ -45,8 +45,8 @@ Warga (WhatsApp) ⇄ WA Bot (Baileys) ⇄ Backend API (Express) ⇄ SQLite DB
 - Statistik harian, tren 7 hari, distribusi layanan
 
 ### Untuk Superadmin (IT pusat, Kantor Disdukcapil)
-- Monitoring **semua 4 kecamatan sekaligus** + beban pelayanan per TPDK
-- Filter dan bandingkan antar kecamatan
+- Monitoring **semua 5 lokasi pelayanan sekaligus** + beban pelayanan per tempat
+- Filter dan bandingkan antar tempat layanan
 - **Ekspor laporan (Excel .xls resmi) dan cetak rekapitulasi PDF, semuanya A4 potret** — khusus Superadmin
 - **Laporan otomatis via WA** (jadwal & penerima diatur Superadmin di dashboard: harian/mingguan/bulanan/tahunan) — total, per status, per kecamatan, rating rata-rata
 - Audit trail semua aksi petugas
@@ -67,23 +67,29 @@ Data faktual (diverifikasi dari sumber publik, September 2026):
 |---|---|
 | Kantor | Jl. Lele No.14, Tegalsari, Tegal Barat, Kota Tegal 52111 |
 | Telepon | (0283) 343262 |
-| Wilayah | 4 kecamatan, 27 kelurahan |
+| Wilayah | 5 lokasi pelayanan (4 TPDK + Kantor Disdukcapil), 27 kelurahan |
 | MPP | Alaya Sewagati — Jl. Kolonel Sugiono No.19, Kemandungan (WA Center 08112970114). Layanan Disdukcapil = terbanyak digunakan (7.078 layanan Semester I 2025) |
 
-**Kecamatan & kode antrean:**
+**Lokasi pelayanan & kode antrean:**
 
-| Kode | Kecamatan / Wilayah | Kelurahan | Catatan Integrasi |
+| Kode | Lokasi / Wilayah | Kelurahan | Catatan Integrasi |
 |---|---|---|---|
 | MPP | MPP (Mal Pelayanan Publik) | 7 | Terintegrasi di Gedung MPP Alaya Sewagati (Kemandungan) |
 | TT | Tegal Timur | 5 | TPDK Kantor Kecamatan Tegal Timur |
 | TS | Tegal Selatan | 8 | TPDK Kantor Kecamatan Tegal Selatan |
 | MG | Margadana | 7 | TPDK Kantor Kecamatan Margadana |
+| DSC | Kantor Disdukcapil | — | Kantor dinas Jl. Lele No. 14, Tegalsari; melayani seluruh kategori |
 
 **Jam layanan (terverifikasi):**
 - Disdukcapil: Senin–Kamis 07.30–15.00, Jumat 08.30–15.00 WIB (Ramadan: 08.30–14.30)
 - MPP: Senin–Kamis 08.00–16.00, Jumat 08.00–11.00 WIB
 
-**TPDK (Tempat Perekaman Data Kependudukan)** tersedia di 4 kantor kecamatan, MPP, dan kantor pusat — target pemasangan sistem ini.
+**TPDK (Tempat Perekaman Data Kependudukan)** tersedia di 4 kantor kecamatan; MPP Alaya Sewagati dan Kantor Disdukcapil menjadi lokasi pelayanan tambahan — total **5 tempat** dalam sistem ini.
+
+**Batas layanan per lokasi (revisi IT Disdukcapil, 26-10-2026):**
+- TPDK kecamatan (TT/TS/MG): hanya KTP-el, Kartu Keluarga, Surat Pindah, KIA, dan IKD.
+- MPP dan Kantor Disdukcapil: seluruh 17 kategori, termasuk HPL dan layanan kewenangan pusat.
+- Bot hanya menampilkan kategori yang dilayani lokasi terpilih; backend menolak (HTTP 400) pengajuan di luar aturan itu.
 
 ---
 
@@ -122,16 +128,16 @@ Setiap sub-layanan punya daftar dokumen wajib (`persyaratan_json`), nomor formul
 **Alur pengajuan** (state machine):
 
 ```
-Welcome → Pilih Kecamatan → Pilih Kategori → Pilih Sub-Layanan
+Welcome → Pilih Lokasi Pelayanan → Pilih Kategori → Pilih Sub-Layanan
 → Input NIK (16 digit) → Konfirmasi Review (YA/ULANGI) → Upload Dokumen (foto/PDF satu per satu)
 → SELESAI → Nomor Antrean terbit → [petugas memproses]
 → Notifikasi WA → Rating 1-5
 ```
 
 **Navigasi anti salah klik:**
-- `KEMBALI` / `BATALKAN` — mundur 1 langkah dari posisi mana pun (kategori → kecamatan, sub → kategori, dsb). Pilihan langkah sebelumnya tetap tersimpan. Di tahap upload, bot mengingatkan bahwa pengajuan sudah dibuat dan menawarkan `BATAL [nomor]` atau lanjut.
+- `KEMBALI` / `BATALKAN` — mundur 1 langkah dari posisi mana pun (kategori → lokasi, sub → kategori, dsb). Pilihan langkah sebelumnya tetap tersimpan. Di tahap upload, bot mengingatkan bahwa pengajuan sudah dibuat dan menawarkan `BATAL [nomor]` atau lanjut.
 - `MENU` / `HALO` — kembali ke welcome dari mana pun
-- Step konfirmasi NIK (`YA` lanjut / `ULANGI` isi ulang) — pengajuan tidak langsung dibuat saat NIK diketik; warga melihat review kecamatan+layanan+NIK dulu
+- Step konfirmasi NIK (`YA` lanjut / `ULANGI` isi ulang) — pengajuan tidak langsung dibuat saat NIK diketik; warga melihat review lokasi+layanan+NIK dulu
 - Setiap pesan step menampilkan opsi navigasi yang tersedia, termasuk pesan error salah input
 
 **Perintah lengkap:**
@@ -160,7 +166,7 @@ Welcome → Pilih Kecamatan → Pilih Kategori → Pilih Sub-Layanan
 | Halaman | Isi |
 |---|---|
 | Ringkasan Operasional | 7 KPI card hari ini (termasuk **Rating Layanan** rata-rata + jumlah penilaian), tren 7 hari, top kategori, beban pelayanan per kecamatan (khusus superadmin), tiket terbaru (nomor antrean kuning + badge "Baru" untuk tiket menunggu <30 menit) |
-| Antrean dan Verifikasi | Tabel + **kolom Rating warga** + filter status (termasuk **Sudah Diambil**) + pencarian (nomor/NIK/nama) + filter kecamatan (khusus superadmin) + **auto-refresh 10 detik (default aktif)** |
+| Antrean dan Verifikasi | Tabel + **kolom Rating warga** + filter status (termasuk **Sudah Diambil**) + pencarian (nomor/NIK/nama) + filter tempat (khusus superadmin) + **auto-refresh 10 detik (default aktif)** |
 | Detail Tiket | Progress 4 langkah, data pemohon (NIK 1-klik salin, no WA), **dokumen persyaratan** (tab per dokumen, zoom/rotate/preview PDF), kotak info lama tiket, tombol aksi petugas (termasuk **Tandai Dokumen Sudah Diambil Warga**), hasil survei rating (tampil pada status SELESAI & DIAMBIL), riwayat status tiket |
 | Kelola HPL | **Khusus Superadmin.** Daftar tiket layanan HPL (Hari Perkiraan Lahir) dengan kartu ringkasan per status, filter status, dan pencarian. Kolom utama tabel adalah **Hari Perkiraan Lahir** (tanggal + hitungan H-n), dan daftar diurutkan dari tanggal HPL terdekat. Tiket HPL **tidak muncul** di menu Antrean dan Verifikasi — dikelola terpisah di sini. Tersedia **tombol Excel & PDF** untuk mengunduh seluruh pendaftar sesuai filter aktif (17 kolom termasuk NIK/nama orang tua, fasyankes, dan tanggal HPL; PDF A4 mendatar berkop, nomor halaman, dan blok tanda tangan) |
 | Arsip dan Riwayat | Arsip semua pengajuan + **kolom Rating Kepuasan** + **Ekspor Data Excel (.xls berkop resmi, A4 potret) & Cetak Laporan PDF Kop Resmi A4 potret (Khusus Superadmin)** |
@@ -186,7 +192,7 @@ Welcome → Pilih Kecamatan → Pilih Kategori → Pilih Sub-Layanan
 
 | Role | Username | Password | Wilayah Kerja | Kantor Operasional |
 |---|---|---|---|---|
-| superadmin | `superadmin` | `dukcapil123` | Seluruh Kecamatan | Kantor Pusat Disdukcapil Kota Tegal |
+| superadmin | `superadmin` | `dukcapil123` | Semua lokasi pelayanan | Kantor Pusat Disdukcapil Kota Tegal |
 | petugas | `petugas_mpp` | `dukcapil123` | MPP (Mal Pelayanan Publik) | Gedung MPP Alaya Sewagati (Kemandungan) |
 | petugas | `petugas_tt` | `dukcapil123` | Tegal Timur | TPDK Kec. Tegal Timur |
 | petugas | `petugas_ts` | `dukcapil123` | Tegal Selatan | TPDK Kec. Tegal Selatan |
@@ -227,7 +233,7 @@ Rating yang dikirim balik warga tersimpan di DB dan tampil di dashboard: **kartu
 
 Dikonfigurasi **Superadmin** di dashboard > **Pengaturan**: on/off, frekuensi (**Harian / Mingguan / Bulanan / Tahunan**), jam (WIB), field kondisional (hari / tanggal / bulan), dan **nomor WA penerima**. Disimpan di tabel `pengaturan_laporan` (baris tunggal). Bot membaca konfigurasi **tiap 5 menit** (`GET /bot/report/config`) sehingga perubahan berlaku **tanpa restart**, lalu menandai periode terkirim (`POST /bot/report/sent`, `last_sent_period`) agar tidak dobel.
 
-Isi laporan: total pengajuan hari ini, nomor antrean terbit, per-status, per-kecamatan (**semua 4 TPDK**), dan rata-rata rating. Logika periode/due ada di `wa-bot/src/services/reportSchedule.js` (diuji `npm run test:report`). Bot harus hidup saat jadwalnya; bila mati, laporan dikirim saat nyala lagi (periode mingguan/bulanan/tahunan yang terlewat tidak diulang).
+Isi laporan: total pengajuan hari ini, nomor antrean terbit, per-status, per-tempat (**semua 5 lokasi pelayanan**), dan rata-rata rating. Logika periode/due ada di `wa-bot/src/services/reportSchedule.js` (diuji `npm run test:report`). Bot harus hidup saat jadwalnya; bila mati, laporan dikirim saat nyala lagi (periode mingguan/bulanan/tahunan yang terlewat tidak diulang).
 
 ---
 
@@ -254,7 +260,7 @@ DIAJUKAN ──(warga SELESAI upload)──▶ MENUNGGU_VERIFIKASI
 > Catatan: `DOKUMEN_DIUPLOAD` hanya entri riwayat/audit log saat finalize — bukan status pengajuan.
 > `DIAMBIL` opsional (hanya dari `SELESAI`); tiket yang berhenti di `SELESAI` tetap sah.
 
-**Nomor antrean**: `[KODE_KEC]-[URUT]` (contoh `MPP-001`), reset harian per kecamatan, 3 digit zero-padded. Lookup internal memakai pengajuan terbaru (nomor bisa berulang antar hari).
+**Nomor antrean**: `[KODE_KEC]-[URUT]` (contoh `MPP-001`), reset harian per lokasi, 3 digit zero-padded. Lookup internal memakai pengajuan terbaru (nomor bisa berulang antar hari).
 
 ---
 
@@ -267,14 +273,14 @@ DIAJUKAN ──(warga SELESAI upload)──▶ MENUNGGU_VERIFIKASI
 | Rate limit login | 10 percobaan **gagal** / 15 menit / (IP + akun). Password benar selalu dilayani dan menghapus hitungan gagal. |
 | Rate limit rating | 10 request / menit / IP |
 | Bot ↔ Backend | Shared secret `BOT_API_KEY` header `x-api-key`, **fail-closed** (key kosong = 503) |
-| Role filter | Petugas terkunci kecamatan; superadmin bebas |
+| Role filter | Petugas terkunci ke satu lokasi; superadmin bebas |
 | Upload | Whitelist mime (JPG/PNG/PDF), maks 5MB, nama file acak |
 | Search SQL | Escape `%_\` + parameterized query |
 | Production guard | `JWT_SECRET` default/kosong: di `NODE_ENV=production` backend abort; di non-produksi memakai secret acak per-boot (sesi login hangus saat restart) — set `JWT_SECRET` di `.env` untuk sesi tahan restart |
 
 **Catatan keterbatasan (batas lingkup kerja magang — bukan bagian yang belum jadi):**
 - Endpoint rating memverifikasi `no_wa` harus sama dengan pemilik tiket; sudah dibatasi rate limit
-- Berkas dokumen disajikan lewat endpoint `/uploads/:filename` yang **wajib token JWT aktif** dan diverifikasi kecamatan pemilik berkas + bukan tiket jemput-bola; nama file acak 16 byte. Token untuk `<img>` dikirim via query string (tercatat di history/log akses) — cukup untuk demo internal
+- Berkas dokumen disajikan lewat endpoint `/uploads/:filename` yang **wajib token JWT aktif** dan diverifikasi lokasi pemilik berkas + bukan tiket jemput-bola; nama file acak 16 byte. Token untuk `<img>` dikirim via query string (tercatat di history/log akses) — cukup untuk demo internal
 - Resolusi nomor warga bergantung pada `senderPn`; pesan LID yang belum punya `senderPn` ditahan (bukan dikirim ke JID palsu) sampai mapping diketahui (lihat §5.3)
 - Sesi percakapan bot disimpan sebagai berkas JSON; restart bot tidak memutus pengajuan yang sudah masuk ke database
 - NIK divalidasi format (16 digit) saja, tidak dicek ke database kependudukan asli — Dukcapil tidak membuka akses itu untuk aplikasi pihak ketiga
@@ -302,8 +308,8 @@ dukcapil-adminduk/
 │   ├── e2e-api.mjs                # alur pengajuan & dashboard lewat API (130 pemeriksaan)
 │   ├── e2e-bot.mjs                # alur percakapan bot, pakai socket tiruan, termasuk identitas LID (33 pemeriksaan)
 │   ├── bot-upload-step.mjs        # regresi step upload dokumen (4 pemeriksaan)
-│   ├── e2e-flow.mjs               # alur warga dari nol lewat bot ke backend sungguhan (56 pemeriksaan)
-│   ├── api-surface.mjs            # seluruh endpoint + validasi input, permintaan cacat, auto-heal LID, penjagaan konfigurasi & rate limit login, cakupan menu HPL khusus Superadmin & endpoint pesan petugas (107 pemeriksaan)
+│   ├── e2e-flow.mjs               # alur warga dari nol lewat bot ke backend sungguhan (60 pemeriksaan)
+│   ├── api-surface.mjs            # seluruh endpoint + validasi input, permintaan cacat, auto-heal LID, penjagaan konfigurasi & rate limit login, cakupan menu HPL khusus Superadmin & endpoint pesan petugas (110 pemeriksaan)
 │   └── timezone.mjs               # pengunci WIB walau host memakai zona lain (23 pemeriksaan)
 ├── backend/
 │   ├── src/
@@ -319,7 +325,7 @@ dukcapil-adminduk/
 │   │   ├── index.js               # Baileys init, QR, poller notif, laporan harian
 │   │   ├── handlers/              # message (state machine), session
 │   │   ├── services/              # api.js (HTTP client ke backend), lid-map.js (resolve LID→nomor HP, persist)
-│   │   └── constants/layanan.js   # kategori, kecamatan, INFO_TPDK
+│   │   └── constants/layanan.js   # kategori, lokasi, INFO_TPDK
 │   └── auth/                      # session Baileys (jangan di-commit)
 └── web-dashboard/
     ├── index.html                 # HTML entry point (Plus Jakarta Sans, JetBrains Mono)
