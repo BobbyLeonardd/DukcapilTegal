@@ -306,17 +306,17 @@ async function main() {
   out = await say(JID1, 'INFO');
   ok('INFO memuat alamat Disdukcapil & aplikasi resmi', out.includes('Disdukcapil') && out.includes('Jakwir'));
 
-  // ---------- 4. Layanan yang hanya dilayani di kantor pusat ----------
-  section('Layanan kantor pusat (non-Muslim/perubahan akta)');
+  // ---------- 4. Batas kategori per lokasi (revisi IT Disdukcapil, 26-10-2026) ----------
+  section('Kategori per lokasi pelayanan');
   const JID4 = `${WA4}@s.whatsapp.net`;
   await say(JID4, 'HALO');
-  await say(JID4, '3');
-  await say(JID4, '7'); // kategori 7 = Akta Perkawinan (kantor_pusat)
-  out = await say(JID4, '1');
-  ok('layanan kantor pusat diarahkan ke Disdukcapil', out.includes('TIDAK dilayani di TPDK kecamatan'), out.slice(0, 120));
-  ok('pengarahan memuat alamat & dokumen yang harus dibawa', out.includes('Dokumen yang perlu dibawa'));
-  out = await say(JID4, 'ANTREAN');
-  ok('tidak ada tiket kecamatan yang terbuat untuk layanan kantor pusat', !out.includes('TS-'));
+  out = await say(JID4, '3'); // TPDK Tegal Selatan
+  ok('TPDK kecamatan hanya menampilkan 5 kategori', out.includes('KTP-el') && !out.includes('Akta Perkawinan'), out.slice(0, 160));
+  out = await say(JID4, '7');
+  ok('kategori di luar 5 ditolak di kecamatan', /Pilih nomor 1-5\b/.test(out), out.slice(0, 120));
+  await say(JID4, 'MENU');
+  out = await say(JID4, '1'); // MPP
+  ok('MPP menampilkan seluruh kategori', out.includes('Akta Perkawinan') && out.includes('HPL'), out.slice(0, 160));
 
   // ---------- 5. SELESAI setelah dokumen lengkap (unggah lewat API) ----------
   section('Finalisasi dokumen (SELESAI)');

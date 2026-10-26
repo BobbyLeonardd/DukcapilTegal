@@ -3,7 +3,7 @@
 ## Overview
 WA Bot + Web Dashboard for Dukcapil Kota Tegal antrean administrasi kependudukan per kecamatan.
 
-- **Purpose**: Digital antrean system for 32 administrasi kependudukan services (17 categories) across 4 kecamatan in Kota Tegal
+- **Purpose**: Digital antrean system for 32 administrasi kependudukan services (17 categories) across 5 lokasi pelayanan (4 TPDK kecamatan + Kantor Disdukcapil) in Kota Tegal
 - **Stack**: Node.js (Express + Baileys + Vite + React 19), SQLite (better-sqlite3), Tailwind CSS
 - **Runtime**: Node.js 18+
 - **Package Manager**: npm
@@ -18,6 +18,15 @@ Web Dashboard (Vite SPA) ←  Backend API (Express)
 - 1 WA bot number, 1 backend, 1 DB, 1 dashboard
 - 2 roles: `superadmin` (all kecamatan) + `petugas` (per-kecamatan filter)
 - Nomor antrean format: [KECAMATAN_CODE]-[SEQUENCE] e.g. MPP-001
+
+### Lokasi pelayanan & kategori (revisi IT Disdukcapil, 26-10-2026)
+
+- Tabel `kecamatan` = daftar **lokasi pelayanan**: MPP (`MPP`), Tegal Timur (`TT`), Tegal Selatan (`TS`), Margadana (`MG`), dan Kantor Disdukcapil (`DSC`).
+- TPDK kecamatan (`TT`/`TS`/`MG`) hanya melayani 5 kategori: KTP-el, KK, Surat Pindah, KIA, IKD (id 1, 2, 3, 4, 12).
+- MPP dan Kantor Disdukcapil melayani **semua** kategori.
+- Aturan ini hidup di `backend/src/constants/lokasiLayanan.js` dan `wa-bot/src/constants/layanan.js` — ubah keduanya bersamaan, plus assertion di `tests/api-surface.mjs`.
+- `GET /api/layanan?kecamatan_id=<id>` memfilter kategori sesuai lokasi; `POST /api/bot/pengajuan` menolak 400 untuk kategori yang tidak dilayani lokasi itu.
+- Di dashboard, filter Antrean memakai istilah **Tempat** (bukan Kecamatan) karena isinya termasuk MPP dan Kantor Disdukcapil.
 
 ## Commands
 

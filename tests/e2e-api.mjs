@@ -249,7 +249,7 @@ async function main() {
   section('Data referensi');
   const kec = await api('GET', '/kecamatan');
   const kecList = kec.data?.data || [];
-  ok('GET /kecamatan = 4 kecamatan', kecList.length === 4, `len=${kecList.length}`);
+  ok('GET /kecamatan = 5 lokasi pelayanan', kecList.length === 5, `len=${kecList.length}`);
   ok(
     'alamat kecamatan bukan placeholder',
     kecList.length > 0 && kecList.every((k) => k.alamat_kantor && !/^Kantor Kecamatan .*Kota Tegal$/.test(k.alamat_kantor)),

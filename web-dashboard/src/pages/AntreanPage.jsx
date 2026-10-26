@@ -268,16 +268,16 @@ function AntreanContent() {
         </form>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 md:flex md:flex-wrap items-center gap-2 w-full lg:w-auto">
-          {/* Kecamatan Dropdown for Superadmin */}
+          {/* Tempat Dropdown for Superadmin */}
           {isSuperadmin && (
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold text-slate-500 ">Kecamatan:</span>
+              <span className="text-xs font-semibold text-slate-500 ">Tempat:</span>
               <select
                 value={kecamatanFilter}
                 onChange={(e) => handleKecamatanChange(e.target.value)}
                 className="w-full sm:w-auto py-2 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-900 transition-soft cursor-pointer"
               >
-                <option value="all">Semua Kecamatan (4 TPDK)</option>
+                <option value="all">Semua Tempat</option>
                 {Object.entries(KECAMATAN_MAP).map(([id, k]) => (
                   <option key={id} value={id}>
                     {k.nama} ({k.kode})
@@ -326,7 +326,7 @@ function AntreanContent() {
                 <th className="py-3.5 px-4">No. Antrean</th>
                 <th className="py-3.5 px-4">Pemohon & NIK</th>
                 <th className="py-3.5 px-4">Layanan Adminduk</th>
-                <th className="py-3.5 px-4">Kecamatan</th>
+                <th className="py-3.5 px-4">Tempat</th>
                 <th className="py-3.5 px-4">Status Pengajuan</th>
                 <th className="py-3.5 px-4 ">Penilaian</th>
                 <th className="py-3.5 px-4">Waktu Masuk</th>
@@ -371,7 +371,7 @@ function AntreanContent() {
                       <p className="text-xs text-slate-500 leading-relaxed">
                         {search || status !== 'all'
                           ? 'Tidak ada permohonan yang cocok dengan kriteria pencarian Anda. Coba ubah filter atau kata kunci.'
-                          : 'Saat ini belum ada permohonan baru yang masuk di loket kecamatan ini.'}
+                          : 'Saat ini belum ada permohonan baru yang masuk di tempat ini.'}
                       </p>
                       {(search || status !== 'all') && (
                         <button

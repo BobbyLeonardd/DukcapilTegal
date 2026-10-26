@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { getDb } from '../db/index.js';
+import { kategoriDiizinkan, lokasiMelayaniSemua } from '../constants/lokasiLayanan.js';
 
 const router = Router();
 
@@ -37,11 +38,20 @@ router.get('/kelurahan', (req, res) => {
   res.json({ data: db.prepare(sql).all(...params) });
 });
 
-// List kategori + sub layanan
+// List kategori + sub layanan. `kecamatan_id` opsional memfilter kategori sesuai lokasi:
+// TPDK kecamatan hanya 5 kategori, sedangkan MPP dan Kantor Disdukcapil melayani semuanya.
 router.get('/layanan', (req, res) => {
   const db = getDb();
-  const kategori = db.prepare('SELECT * FROM kategori_layanan ORDER BY urutan').all();
+  const { kecamatan_id } = req.query;
   const sub = db.prepare('SELECT * FROM sub_layanan ORDER BY id').all();
+  let kategori = db.prepare('SELECT * FROM kategori_layanan ORDER BY urutan').all();
+  if (kecamatan_id) {
+    const lokasi = db.prepare('SELECT kode_antrean FROM kecamatan WHERE id = ?').get(kecamatan_id);
+    if (!lokasi) return res.status(404).json({ error: 'Lokasi pelayanan tidak ditemukan' });
+    if (!lokasiMelayaniSemua(lokasi.kode_antrean)) {
+      kategori = kategori.filter((k) => kategoriDiizinkan(lokasi.kode_antrean, k.id));
+    }
+  }
   res.json({ kategori, sub });
 });
 

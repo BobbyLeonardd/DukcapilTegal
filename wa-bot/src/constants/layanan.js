@@ -4,11 +4,24 @@
 // ponytail: hardcoded; pindahkan ke endpoint /layanan bila daftar sering berubah
 
 export const KECAMATAN_LIST = [
-  { id: 1, nama: 'MPP (Mal Pelayanan Publik)' },
-  { id: 2, nama: 'Tegal Timur' },
-  { id: 3, nama: 'Tegal Selatan' },
-  { id: 4, nama: 'Margadana' },
+  { id: 1, nama: 'MPP (Mal Pelayanan Publik)', kode: 'MPP' },
+  { id: 2, nama: 'Tegal Timur', kode: 'TT' },
+  { id: 3, nama: 'Tegal Selatan', kode: 'TS' },
+  { id: 4, nama: 'Margadana', kode: 'MG' },
+  { id: 5, nama: 'Kantor Disdukcapil', kode: 'DSC' },
 ];
+
+// Aturan lokasi <-> kategori (revisi tim IT Disdukcapil, 26-10-2026): TPDK kecamatan hanya
+// melayani KTP-el, KK, Surat Pindah, KIA, dan IKD. MPP dan Kantor Disdukcapil melayani semua.
+// Daftar ini HARUS sama dengan backend/src/constants/lokasiLayanan.js.
+export const KODE_LOKASI_SEMUA_LAYANAN = ['MPP', 'DSC'];
+export const KATEGORI_LAYANAN_KECAMATAN = [1, 2, 3, 4, 12];
+
+export function kategoriUntukLokasi(lokasi) {
+  const kode = String(lokasi?.kode || '').toUpperCase();
+  if (KODE_LOKASI_SEMUA_LAYANAN.includes(kode)) return KATEGORI_LIST;
+  return KATEGORI_LIST.filter((k) => KATEGORI_LAYANAN_KECAMATAN.includes(k.id));
+}
 
 export const KATEGORI_LIST = [
   { id: 1, nama: 'KTP-el' },

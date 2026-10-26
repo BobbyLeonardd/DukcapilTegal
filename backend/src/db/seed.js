@@ -17,6 +17,10 @@ const kecamatanData = [
   [2, 'Tegal Timur', '33.76.02', 'TT', 'Jl. Wisanggeni No. 14, Tegal Timur 52124', '(0283) 353737'],
   [3, 'Tegal Selatan', '33.76.03', 'TS', 'Jl. Teuku Cik Ditiro No. 171, Tegal Selatan 52137', '(0283) 358131'],
   [4, 'Margadana', '33.76.04', 'MG', 'Jl. Cipto Mangunkusumo No. 73, Margadana 52141', '(0283) 356037'],
+  // Kantor dinas sebagai lokasi pelayanan (revisi tim IT Disdukcapil, 26-10-2026). Baris ini
+  // BUKAN kecamatan: dipakai sebagai tujuan antrean warga yang datang langsung ke kantor dan
+  // sebagai lokasi yang melayani seluruh kategori (kode antrean DSC).
+  [5, 'Kantor Disdukcapil', '33.76.00', 'DSC', 'Jl. Lele No. 14, Tegalsari, Tegal Barat, Kota Tegal 52111', '(0283) 343262'],
 ];
 
 const insertKecamatan = db.prepare(
@@ -239,7 +243,7 @@ const catatanHadir = {
 Object.entries(catatanHadir).forEach(([id, catatan]) => setCatatanHadir.run(catatan, id));
 
 console.log('[Seed] Data inserted successfully');
-console.log(`  - ${kecamatanData.length} kecamatan`);
+console.log(`  - ${kecamatanData.length} lokasi pelayanan`);
 console.log(`  - ${kelurahanData.length} kelurahan`);
 console.log(`  - ${petugasData.length} petugas (1 superadmin + 4 petugas)`);
 console.log(`  - ${kategoriData.length} kategori layanan`);

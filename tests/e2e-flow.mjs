@@ -219,7 +219,7 @@ ok('endpoint /layanan memberi 17 kategori', kategori.length === 17, `kategori=${
 ok('endpoint /layanan memberi 32 sub layanan', sub.length === 32, `sub=${sub.length}`);
 const infoKec = await (await fetch(`${API}/kecamatan`)).json();
 const kecamatan = infoKec.data || infoKec || [];
-ok('4 kecamatan tersedia di API', kecamatan.length === 4, `kecamatan=${kecamatan.length}`);
+ok('5 lokasi pelayanan tersedia di API', kecamatan.length === 5, `kecamatan=${kecamatan.length}`);
 ok(
   'sub layanan punya pemisahan lokasi (kecamatan vs kantor pusat)',
   sub.some((s) => s.lokasi === 'kecamatan') && sub.some((s) => s.lokasi !== 'kecamatan'),
@@ -255,7 +255,7 @@ ok('kecamatan Tegal Selatan ada di data', Boolean(TS), '');
   const sock = makeSock(`6299${RUN.slice(-6)}2`);
   nomorWA = `6299${RUN.slice(-6)}2`;
   await kirim(sock, 'HALO');
-  ok('HALO menampilkan daftar 4 kecamatan', /MPP/.test(sock.all()) && /Margadana/.test(sock.all()));
+  ok('HALO menampilkan daftar 5 lokasi pelayanan', /MPP/.test(sock.all()) && /Margadana/.test(sock.all()));
 
   // pilih kecamatan Tegal Selatan berdasarkan urutannya di daftar
   const idxTS = kecamatan.findIndex((k) => /selatan/i.test(k.nama)) + 1;
@@ -458,7 +458,7 @@ section('Lokasi pengambilan: layanan kecamatan vs layanan kantor pusat');
 
   // Respons POST /bot/pengajuan = { id, nomor_antrean } (tanpa sub_layanan_id), jadi sub
   // yang dipakai disimpan berdampingan supaya bisa dipakai untuk mengambil persyaratan.
-  const buatTiket = async (sub) => {
+  const buatTiket = async (sub, kecamatanId = kecTS.id) => {
     const res = await fetch(`${API}/bot/pengajuan`, {
       method: 'POST',
       headers: { 'x-api-key': BOT_KEY, 'Content-Type': 'application/json' },
@@ -467,25 +467,37 @@ section('Lokasi pengambilan: layanan kecamatan vs layanan kantor pusat');
         nik_input: '3376010101800001',
         kategori_id: sub.kategori_id,
         sub_layanan_id: sub.id,
-        kecamatan_id: kecTS.id,
+        kecamatan_id: kecamatanId,
       }),
     });
     const j = await res.json();
     return { ...(j.data || j), sub };
   };
 
-  const tiketPusat = await buatTiket(subPusat);
+  // Revisi IT Disdukcapil 26-10-2026: layanan bertanda kantor_pusat TIDAK boleh dibuat di TPDK
+  // kecamatan (kategorinya bahkan tidak ditampilkan), tetapi tetap dilayani di MPP dan Kantor
+  // Disdukcapil. Dua perilaku itu diuji di sini.
+  const tolakPusat = await buatTiket(subPusat);
+  ok(
+    'kategori kantor pusat ditolak di TPDK kecamatan',
+    Boolean(tolakPusat?.error) && /tidak dilayani/i.test(tolakPusat.error),
+    JSON.stringify(tolakPusat).slice(0, 120)
+  );
+
+  const tiketPusat = await buatTiket(subPusat, 1); // MPP melayani semua kategori
   const tiketKec = await buatTiket(subKec);
-  ok('tiket layanan kantor pusat terbuat', Boolean(tiketPusat?.nomor_antrean), JSON.stringify(tiketPusat).slice(0, 90));
+  ok('tiket layanan kantor pusat terbuat di MPP', Boolean(tiketPusat?.nomor_antrean), JSON.stringify(tiketPusat).slice(0, 90));
   ok('tiket layanan kecamatan terbuat', Boolean(tiketKec?.nomor_antrean), JSON.stringify(tiketKec).slice(0, 90));
 
   const tokenPetugasTs = await login('petugas_ts');
+  const tokenPetugasMpp = await login('petugas_mpp');
   const authPetugas = { Authorization: `Bearer ${tokenPetugasTs}`, 'Content-Type': 'application/json' };
+  const authPetugasMpp = { Authorization: `Bearer ${tokenPetugasMpp}`, 'Content-Type': 'application/json' };
 
   // Penyelesaian penuh: unggah semua dokumen wajib → finalisasi → verifikasi → proses → selesai.
   // Backend menolak verifikasi sebelum berkas lengkap, jadi jalur ini sekaligus membuktikan
   // penjagaan kelengkapan dokumen bekerja.
-  const jalurPetugas = async (tiket) => {
+  const jalurPetugas = async (tiket, auth) => {
     // /layanan mengirim persyaratan sebagai string JSON di kolom `persyaratan_json`.
     const sub = lay.sub.find((s) => s.id === tiket.sub.id) || tiket.sub;
     const wajib = sub?.persyaratan_json;
@@ -503,13 +515,13 @@ section('Lokasi pengambilan: layanan kecamatan vs layanan kantor pusat');
     tahap.push(['finalisasi', finalisasi.status]);
     for (const aksi of ['verifikasi', 'proses', 'selesai']) {
       const body = aksi === 'verifikasi' ? JSON.stringify({ valid: true }) : JSON.stringify({});
-      const r = await fetch(`${API}/pengajuan/${tiket.id}/${aksi}`, { method: 'PATCH', headers: authPetugas, body });
+      const r = await fetch(`${API}/pengajuan/${tiket.id}/${aksi}`, { method: 'PATCH', headers: auth, body });
       tahap.push([aksi, r.status]);
     }
     return tahap;
   };
-  const tahapPusat = tiketPusat?.id ? await jalurPetugas(tiketPusat) : [];
-  const tahapKec = tiketKec?.id ? await jalurPetugas(tiketKec) : [];
+  const tahapPusat = tiketPusat?.id ? await jalurPetugas(tiketPusat, authPetugasMpp) : [];
+  const tahapKec = tiketKec?.id ? await jalurPetugas(tiketKec, authPetugas) : [];
   ok('tiket layanan kantor pusat: finalisasi → verifikasi → proses → selesai semua 200',
     tahapPusat.every(([, s]) => s === 200), JSON.stringify(tahapPusat));
   ok('tiket layanan kecamatan: finalisasi → verifikasi → proses → selesai semua 200',

@@ -14,7 +14,15 @@ import {
   getActiveLokasi,
   reportLidMap,
 } from '../services/api.js';
-import { KATEGORI_LIST, KECAMATAN_LIST, INFO_TPDK, KANTOR_PUSAT, APLIKASI_RESMI } from '../constants/layanan.js';
+import {
+  KATEGORI_LIST,
+  KECAMATAN_LIST,
+  INFO_TPDK,
+  KANTOR_PUSAT,
+  APLIKASI_RESMI,
+  KODE_LOKASI_SEMUA_LAYANAN,
+  kategoriUntukLokasi,
+} from '../constants/layanan.js';
 import { OPEN_STATUSES } from '../constants/status.js';
 import { resolveWargaNo, rememberLidPn } from '../services/lid-map.js';
 import { normalizeMessageContent } from '@whiskeysockets/baileys';
@@ -323,6 +331,7 @@ async function getAvailableLokasiList() {
     type: 'kecamatan',
     id: k.id,
     nama: k.nama,
+    kode: k.kode,
     kecamatan_id: k.id,
     lokasi_id: null,
   }));
@@ -337,6 +346,8 @@ async function getAvailableLokasiList() {
           nama: `[Jemput Bola] ${lok.nama}`,
           lokasi_nama_asli: lok.nama,
           alamat: lok.alamat,
+          // Titik jemput bola mewarisi aturan kategori wilayah induknya (default MPP = semua).
+          kode: (KECAMATAN_LIST.find((k) => k.id === (lok.kecamatan_id || 1)) || {}).kode || 'MPP',
           kecamatan_id: lok.kecamatan_id || 1,
           lokasi_id: lok.id,
         });
@@ -456,6 +467,7 @@ async function handlePilihKecamatan(sock, jid, text) {
       kecamatan_nama: selected.lokasi_nama_asli,
       lokasi_id: selected.lokasi_id,
       lokasi_nama: selected.lokasi_nama_asli,
+      lokasi_kode: selected.kode,
     });
   } else {
     updateSession(jid, {
@@ -463,24 +475,32 @@ async function handlePilihKecamatan(sock, jid, text) {
       kecamatan_nama: selected.nama,
       lokasi_id: null,
       lokasi_nama: null,
+      lokasi_kode: selected.kode,
     });
   }
 
   setStep(jid, 'pilih_kategori');
 
+  // Kategori yang ditampilkan bergantung lokasi: TPDK kecamatan hanya 5 layanan, MPP dan
+  // Kantor Disdukcapil semua layanan (revisi tim IT Disdukcapil, 26-10-2026).
+  const daftarKategori = kategoriUntukLokasi(selected);
+  updateSession(jid, { _kategori: daftarKategori });
+
   const lokasiDisplay = selected.lokasi_nama_asli ? `${selected.lokasi_nama_asli} (Jemput Bola)` : selected.nama;
-  const list = KATEGORI_LIST.map((k, i) => `📁 ${String(i + 1).padStart(2, '0')}. ${k.nama}`).join('\n');
+  const list = daftarKategori.map((k, i) => `📁 ${String(i + 1).padStart(2, '0')}. ${k.nama}`).join('\n');
   await sock.sendMessage(jid, {
     text: `📍 Lokasi: ${lokasiDisplay}\n\n📋 Pilih kategori layanan:\n${list}\n\nKetik nomor layanan. Ketik *KEMBALI* untuk mengganti lokasi. Ketik *MENU* untuk menu utama.`,
   });
 }
 
 async function handlePilihKategori(sock, jid, text) {
+  const session = getSession(jid);
+  const daftarKategori = session._kategori?.length ? session._kategori : KATEGORI_LIST;
   const num = parseInt(text.trim());
-  if (!num || num < 1 || num > KATEGORI_LIST.length) {
-    return sock.sendMessage(jid, { text: `📋 Pilih nomor 1-${KATEGORI_LIST.length}.\n\nKetik *KEMBALI* untuk mengganti kecamatan. Ketik *MENU* untuk menu utama.` });
+  if (!num || num < 1 || num > daftarKategori.length) {
+    return sock.sendMessage(jid, { text: `📋 Pilih nomor 1-${daftarKategori.length}.\n\nKetik *KEMBALI* untuk mengganti lokasi pelayanan. Ketik *MENU* untuk menu utama.` });
   }
-  const kat = KATEGORI_LIST[num - 1];
+  const kat = daftarKategori[num - 1];
   updateSession(jid, {
     kategori_id: kat.id,
     kategori_nama: kat.nama,
@@ -517,9 +537,12 @@ async function handlePilihSub(sock, jid, text) {
   const sub = subs[num - 1];
   const persyaratan = parsePersyaratan(sub.persyaratan_json);
 
-  // Layanan yang hanya dilayani di Kantor Disdukcapil: JANGAN buat nomor antrean kecamatan,
-  // arahkan warga ke kantor yang benar beserta dokumen yang harus dibawa.
-  if (sub.lokasi === 'kantor_pusat') {
+  // Layanan bertanda kantor_pusat hanya diarahkan keluar TPDK kecamatan. MPP dan Kantor
+  // Disdukcapil melayani seluruh kategori, jadi warga di dua lokasi itu tetap boleh mengantre.
+  if (
+    sub.lokasi === 'kantor_pusat' &&
+    !KODE_LOKASI_SEMUA_LAYANAN.includes(String(session.lokasi_kode || '').toUpperCase())
+  ) {
     updateSession(jid, { _subs: undefined });
     // Step ikut mundur ke pilih_kategori (sama seperti KEMBALI): kalau tetap 'pilih_sub' tanpa
     // _subs, input berikutnya jatuh ke "Sesi berakhir" padahal pesan menjanjikan KEMBALI.
@@ -785,7 +808,8 @@ async function handleBack(sock, jid, session) {
 
     case 'pilih_sub': {
       setStep(jid, 'pilih_kategori');
-      const list = KATEGORI_LIST.map((k, i) => `📁 ${String(i + 1).padStart(2, '0')}. ${k.nama}`).join('\n');
+      const daftarKategori = session._kategori?.length ? session._kategori : KATEGORI_LIST;
+      const list = daftarKategori.map((k, i) => `📁 ${String(i + 1).padStart(2, '0')}. ${k.nama}`).join('\n');
       return sock.sendMessage(jid, {
         text: `📋 Pilih kategori layanan:\n${list}\n\nKetik nomor layanan. Ketik *KEMBALI* untuk memilih kecamatan lain. Ketik *MENU* untuk menu utama.`,
       });
@@ -1162,7 +1186,10 @@ async function handleBrowseSyaratSub(sock, jid, text) {
 
 async function sendInfoTbdk(sock, jid) {
   const info = INFO_TPDK;
-  const kecList = KECAMATAN_LIST.map((k) => `• 🏢 ${k.nama}`).join('\n');
+  // Kantor Disdukcapil bukan TPDK: sudah tampil sebagai kantor pusat di kepala pesan INFO.
+  const kecList = KECAMATAN_LIST.filter((k) => k.kode !== 'DSC')
+    .map((k) => `• 🏢 ${k.nama}`)
+    .join('\n');
 
   let jemputBolaSection = '';
   try {

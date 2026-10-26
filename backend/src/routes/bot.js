@@ -4,6 +4,7 @@ import { extname, basename, resolve, sep } from 'path';
 import { Router } from 'express';
 import multer from 'multer';
 import { getDb } from '../db/index.js';
+import { kategoriDiizinkan } from '../constants/lokasiLayanan.js';
 import {
   generateAntreanNumber,
   addRiwayat,
@@ -242,9 +243,14 @@ router.post('/pengajuan', (req, res) => {
   const db = getDb();
   const kategori = db.prepare('SELECT id FROM kategori_layanan WHERE id = ?').get(kategori_id);
   const sub = db.prepare('SELECT id, kategori_id, field_tambahan_json FROM sub_layanan WHERE id = ?').get(sub_layanan_id);
-  const kecamatan = db.prepare('SELECT id FROM kecamatan WHERE id = ?').get(kecamatan_id);
+  const kecamatan = db.prepare('SELECT id, kode_antrean FROM kecamatan WHERE id = ?').get(kecamatan_id);
   if (!kategori || !sub || Number(sub.kategori_id) !== Number(kategori_id) || !kecamatan) {
     return res.status(400).json({ error: 'Layanan atau kecamatan tidak valid' });
+  }
+  // Batas kategori per lokasi ditegakkan di server, bukan hanya di menu bot: pemanggil API
+  // langsung (BOT_API_KEY) tidak boleh membuat tiket layanan yang tidak dilayani lokasi itu.
+  if (!kategoriDiizinkan(kecamatan.kode_antrean, kategori_id)) {
+    return res.status(400).json({ error: 'Kategori layanan ini tidak dilayani di lokasi pelayanan yang dipilih' });
   }
 
   const cekData = validasiDataTambahan(sub.field_tambahan_json, data_tambahan);

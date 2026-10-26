@@ -108,13 +108,25 @@ async function login(username) {
 section('Endpoint publik');
 {
   const kec = await req('GET', '/kecamatan');
-  ok('GET /kecamatan hidup', kec.status === 200 && (kec.data.data || kec.data).length === 4, `status=${kec.status}`);
+  ok('GET /kecamatan hidup (5 lokasi pelayanan)', kec.status === 200 && (kec.data.data || kec.data).length === 5, `status=${kec.status}`);
   const kel = await req('GET', '/kelurahan');
   const kelList = kel.data?.data || kel.data || [];
   ok('GET /kelurahan hidup & 27 baris', kel.status === 200 && kelList.length === 27, `status=${kel.status} n=${kelList.length}`);
   ok('kelurahan tidak duplikat', new Set(kelList.map((k) => `${k.kecamatan_id}|${k.nama}`)).size === kelList.length);
   const lay = await req('GET', '/layanan');
   ok('GET /layanan hidup (17 kategori, 32 sub)', lay.status === 200 && lay.data.kategori.length === 17 && lay.data.sub.length === 32, `status=${lay.status}`);
+  const layTpdk = await req('GET', '/layanan?kecamatan_id=2');
+  ok(
+    'layanan TPDK kecamatan hanya 5 kategori',
+    layTpdk.status === 200 && layTpdk.data.kategori.length === 5 && layTpdk.data.kategori.every((k) => [1, 2, 3, 4, 12].includes(k.id)),
+    `status=${layTpdk.status} n=${layTpdk.data?.kategori?.length}`
+  );
+  const layKantor = await req('GET', '/layanan?kecamatan_id=5');
+  ok(
+    'layanan Kantor Disdukcapil semua 17 kategori',
+    layKantor.status === 200 && layKantor.data.kategori.length === 17,
+    `status=${layKantor.status} n=${layKantor.data?.kategori?.length}`
+  );
   const subId = lay.data.sub[0].id;
   const satuSub = await req('GET', `/layanan/sub/${subId}`);
   ok('GET /layanan/sub/:id hidup', satuSub.status === 200, `status=${satuSub.status}`);
@@ -270,8 +282,8 @@ section('Pengajuan (dashboard petugas)');
     `byKecamatan=${bebanKec} tiketBerjalan=${openNyata}`
   );
   ok(
-    'stats: byKecamatan memuat keempat kecamatan',
-    (d.byKecamatan || []).length === 4,
+    'stats: byKecamatan memuat kelima tempat',
+    (d.byKecamatan || []).length === 5,
     `n=${(d.byKecamatan || []).length}`
   );
 
@@ -585,7 +597,22 @@ section('Titik layanan & jemput bola (/api/lokasi)');
   ok('kirim pesan tanpa token → 401', tanpaToken.status === 401, `status=${tanpaToken.status}`);
 
   // Tiket wilayah lain tidak boleh dikirimi pesan oleh petugas MPP (scope wilayah).
-  const lintas = await req('POST', '/pengajuan/9/pesan', { token: tbToken, body: { pesan: 'pesan lintas wilayah' } });
+  // Dibuat dinamis: id tiket seed tidak bisa diandalkan setelah data warga dikosongkan.
+  const waLintas = `6299${String(Date.now()).slice(-7)}7`;
+  const buatLintas = await req('POST', '/bot/pengajuan', {
+    key: KEY,
+    body: {
+      kategori_id: 1,
+      sub_layanan_id: 1,
+      nik_input: '3376010101800078',
+      nama_input: 'Uji Lintas Wilayah',
+      no_wa: waLintas,
+      kecamatan_id: 3,
+    },
+  });
+  const idLintas = buatLintas.data?.id;
+  ok('tiket lintas wilayah dibuat', buatLintas.status === 200 && Boolean(idLintas), `status=${buatLintas.status}`);
+  const lintas = await req('POST', `/pengajuan/${idLintas}/pesan`, { token: tbToken, body: { pesan: 'pesan lintas wilayah' } });
   ok('petugas mengirim ke tiket wilayah lain → 403', lintas.status === 403, `status=${lintas.status}`);
 
   // Perintah bot di TENGAH kalimat justru yang dianjurkan — harus lolos.

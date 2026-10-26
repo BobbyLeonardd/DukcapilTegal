@@ -86,7 +86,7 @@ export function Sidebar({ open, onClose }) {
                   : `TPDK Kec. ${kecamatanNama || 'Kecamatan'}`}
             </p>
             <p className="text-[11px] text-slate-400 truncate mt-0.5">
-              {isSuperadmin ? 'Pengawasan 4 TPDK & MPP' : 'Layanan Perekaman Adminduk'}
+              {isSuperadmin ? 'Pengawasan 5 Tempat Layanan' : 'Layanan Perekaman Adminduk'}
             </p>
           </div>
 
