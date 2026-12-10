@@ -286,6 +286,17 @@ let pollerNextAllowed = 0;
 // or two ticks race to claim/send the same NOTIF_QUEUED rows.
 let pollerRunning = false;
 
+// WhatsApp menolak kirim ke alamat nomor (PN) untuk akun yang sudah pindah ke LID
+// (server balas bad-request), padahal balasan biasa lewat @lid selalu jalan.
+// Pakai LID yang sudah dikenal; fallback ke PN seperti sebelumnya.
+function lidJidForPn(pn) {
+  const digits = String(pn).replace(/\D/g, '');
+  for (const { lid, pn: mapped } of knownMappings()) {
+    if (String(mapped).replace(/\D/g, '') === digits) return `${lid}@lid`;
+  }
+  return null;
+}
+
 function parseNotifMeta(notif) {
   try {
     return notif.meta ? JSON.parse(notif.meta) : null;
@@ -360,7 +371,9 @@ function startNotificationPoller() {
       for (const notif of claimedNotifs) {
         // Throttle saat batch besar agar tidak kena rate-limit WhatsApp.
         if (claimedNotifs.length > 8) await new Promise((r) => setTimeout(r, 250));
-        const jid = notif.no_wa.includes('@') ? notif.no_wa : `${notif.no_wa}@s.whatsapp.net`;
+        const jid = notif.no_wa.includes('@')
+          ? notif.no_wa
+          : (lidJidForPn(notif.no_wa) || `${notif.no_wa}@s.whatsapp.net`);
         try {
           await sendNotificationWithRetry(jid, notif.message);
         } catch (sendError) {
@@ -454,7 +467,7 @@ async function maybeSendScheduledReport() {
     // mingguan/bulanan padahal datanya hari ini. Jadwal kirim tetap mengikuti frekuensi.
     const msg = `📊 Rekap Data Hari Ini, Dukcapil Kota Tegal (${r.tanggal})\nDikirim otomatis sesuai jadwal ${label.toLowerCase()}.\n\nTotal pengajuan hari ini: ${r.total}\nNomor antrean terbit: ${r.nomorAntreanTerbit ?? r.total}\n\nPer status:\n${statusLines || 'Tidak ada'}\n\nPer kecamatan:\n${kecLines || 'Tidak ada'}\n\nPenilaian layanan: ${rating}`;
 
-    await sendNotification(sock, `${recipient}@s.whatsapp.net`, msg);
+    await sendNotification(sock, lidJidForPn(recipient) || `${recipient}@s.whatsapp.net`, msg);
     reportDikirimLokal.add(key);
     try {
       await markReportSent(key);
